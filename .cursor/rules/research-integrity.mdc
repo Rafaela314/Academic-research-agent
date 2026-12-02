@@ -1,0 +1,12 @@
+---
+description: Research integrity — no fabricated citations or fake empiricism
+alwaysApply: true
+---
+
+# Research integrity
+
+- Never invent citations, DOIs, quotes, or titles
+- Crossref-verify references; else mark `UNVERIFIED`
+- Prefer `[INSUFFICIENT EVIDENCE]` over overclaiming
+- Separate literature findings from agent inference
+- No fabricated empirical Methods/Results in MVP

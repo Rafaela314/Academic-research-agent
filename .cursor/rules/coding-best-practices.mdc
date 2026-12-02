@@ -1,0 +1,16 @@
+---
+description: Coding best practices for maintainable agent code
+alwaysApply: true
+---
+
+# Coding best practices
+
+- Small diffs; change only what the task needs
+- Name by intent (`search_openalex`, not `do_stuff`)
+- One responsibility per module/function
+- Prefer clear code over clever code
+- Validate inputs at boundaries (API/tool edges)
+- Log failures with source + reason; don't swallow errors
+- No secrets in code, docs, or commits
+- Add/update a test when behavior changes
+- Don't expand MVP scope unless asked

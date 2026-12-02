@@ -1,0 +1,15 @@
+---
+description: Core project conventions for Academic Research Agent
+alwaysApply: true
+---
+
+# Project core
+
+- Stack: local-first Python; Colab-compatible later
+- Layout: `src/academic_research_agent/`, `docs/specs/`, `docs/decisions/`, `evals/`, `data/`
+- PoC sources: OpenAlex (retrieve) + Crossref (verify)
+- SQLite file store; no Docker for PoC
+- ERIC / Europe PMC / self-eval = future (`docs/decisions/001-poc-scope.md`)
+- Secrets only via env vars; relative paths only
+- English only in all repo files and agent artifacts
+- Follow `AGENTS.md` as operating contract

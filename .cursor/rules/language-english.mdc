@@ -1,0 +1,10 @@
+---
+description: Repository language — English only
+alwaysApply: true
+---
+
+# Language
+
+- All repo content must be in English: code, comments, docs, specs, skills, rules, commits, eval fixtures, user-facing agent outputs in artifacts
+- Do not add Portuguese (or other languages) to project files unless quoting an external source
+- Variable/function/module names: English

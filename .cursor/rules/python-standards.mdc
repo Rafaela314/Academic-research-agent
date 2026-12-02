@@ -1,0 +1,12 @@
+---
+description: Python conventions for this project
+globs: "**/*.py"
+alwaysApply: false
+---
+
+# Python standards
+
+- Typed public functions; Pydantic for pipeline models
+- Explicit errors; no silent `except:`
+- Tools return structured objects, not prose blobs
+- Keep modules small: tools / models / pipelines / prompts
