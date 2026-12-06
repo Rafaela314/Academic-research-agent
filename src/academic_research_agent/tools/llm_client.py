@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -12,6 +13,15 @@ from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBud
 from academic_research_agent.tools.http_client import DEFAULT_TIMEOUT
 
 
+class LlmFailure(Exception):
+    """LLM stage failed after retries (fail-hard for PoC validation)."""
+
+    def __init__(self, stage: str, message: str, cause: BaseException | None = None):
+        self.stage = stage
+        self.cause = cause
+        super().__init__(f"[{stage}] {message}")
+
+
 def _estimate_tokens(text: str) -> int:
     """Rough token estimate when the provider omits usage."""
     return max(1, len(text) // 4)
@@ -20,6 +30,15 @@ def _estimate_tokens(text: str) -> int:
 def _is_ollama(settings: Settings) -> bool:
     host = urlparse(settings.llm_base_url).hostname or ""
     return host in {"localhost", "127.0.0.1"} or "11434" in settings.llm_base_url
+
+
+_RETRYABLE = (
+    ValueError,
+    OSError,
+    httpx.HTTPError,
+    httpx.RequestError,
+    httpx.TimeoutException,
+)
 
 
 def chat(
@@ -126,3 +145,42 @@ def chat(
     finally:
         if owns_client:
             http.close()
+
+
+def chat_with_retries(
+    messages: list[dict[str, str]],
+    *,
+    settings: Settings,
+    budget: LlmBudget,
+    stage: str,
+    client: httpx.Client | None = None,
+) -> str:
+    """Call chat with retries; raise LlmFailure after exhaustion."""
+    attempts = max(1, settings.llm_max_retries + 1)
+    last_exc: BaseException | None = None
+    for attempt in range(attempts):
+        try:
+            return chat(
+                messages,
+                settings=settings,
+                budget=budget,
+                stage=stage,
+                client=client,
+            )
+        except BudgetExhausted:
+            raise
+        except _RETRYABLE as exc:
+            last_exc = exc
+            print(
+                f"[llm:{stage}] attempt {attempt + 1}/{attempts} failed: "
+                f"{type(exc).__name__}: {exc}",
+                flush=True,
+            )
+            if attempt + 1 >= attempts:
+                break
+            time.sleep(min(2.0, 0.5 * (attempt + 1)))
+    raise LlmFailure(
+        stage,
+        f"failed after {attempts} attempt(s): {last_exc}",
+        cause=last_exc,
+    )

@@ -33,8 +33,8 @@ See `docs/decisions/001-poc-scope.md` for deferred sources and future work.
 
 ## Default workflow
 1. Clarify research question (themes, window, exclusions)
-2. Build OpenAlex search queries
-3. Retrieve via OpenAlex (ReAct: retry / revise query if results are poor)
+2. Build multi-theme OpenAlex search queries (LLM plan when enabled)
+3. Retrieve via OpenAlex per theme; merge + dedupe (revise empty themes)
 4. Deduplicate (DOI → normalized title + year)
 5. Screen (include/exclude + reason); human review as needed
 6. Extract claims + theme tags

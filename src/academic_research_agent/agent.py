@@ -9,21 +9,27 @@ from academic_research_agent.models import RunEvent, RunStatus
 from academic_research_agent.pipelines.clarify import clarify_question
 from academic_research_agent.pipelines.draft import build_draft
 from academic_research_agent.pipelines.draft_llm import build_draft_llm
-from academic_research_agent.pipelines.llm_budget import LlmBudget
+from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
 from academic_research_agent.pipelines.prisma_counts import (
     compute_prisma_counts,
     log_prisma_counts,
 )
-from academic_research_agent.pipelines.retrieve import retrieve_with_adaptation
+from academic_research_agent.pipelines.query_plan_llm import build_query_plan_llm
+from academic_research_agent.pipelines.retrieve import (
+    retrieve_multi_theme,
+    retrieve_with_adaptation,
+)
 from academic_research_agent.pipelines.screen import screen_publications
 from academic_research_agent.pipelines.screen_llm import screen_publications_llm
 from academic_research_agent.pipelines.synthesize import synthesize_evidence
 from academic_research_agent.pipelines.synthesize_llm import synthesize_evidence_llm
 from academic_research_agent.pipelines.verify import verify_publications
 from academic_research_agent.store import SQLiteStore
+from academic_research_agent.tools.llm_client import LlmFailure
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "system_react.txt"
 DEFAULT_MIN_RESULTS = 1
+PER_THEME_LIMIT = 8
 
 
 def load_system_prompt() -> str:
@@ -39,8 +45,14 @@ def _decide_termination(
     needs_review_count: int,
     draft_saved: bool,
     llm_budget_hit: bool,
+    llm_failure: bool = False,
 ) -> tuple[RunStatus, str, str]:
     """Return status, stop_reason, outcome bucket (completed|partial|failed)."""
+    if llm_failure:
+        if has_publications:
+            return RunStatus.PARTIAL, "llm_failure", "partial"
+        return RunStatus.FAILED, "llm_failure", "failed"
+
     if not has_publications:
         if revisions_used >= max_query_revisions:
             return RunStatus.PARTIAL, "max_query_revisions", "partial"
@@ -64,7 +76,7 @@ def _decide_termination(
 
 
 def run(question: str, settings: Settings | None = None) -> str:
-    """Run clarify → retrieve → screen → synthesize → draft; persist stop_reason."""
+    """Run clarify → plan → retrieve → screen → synthesize → draft."""
     cfg = settings or get_settings()
     q = question.strip()
     if not q:
@@ -94,128 +106,163 @@ def run(question: str, settings: Settings | None = None) -> str:
             prompt_log_dir=prompt_log_dir,
         )
 
-        _progress("retrieve: OpenAlex search…")
-        retrieval = retrieve_with_adaptation(
-            store=store,
-            run_id=run_id,
-            question=q,
-            mailto=cfg.openalex_mailto,
-            max_query_revisions=cfg.max_query_revisions,
-            min_results=DEFAULT_MIN_RESULTS,
-        )
-        identified = len(retrieval.publications)
-        after_dedupe = len({(p.doi or p.title.lower()) for p in retrieval.publications})
-        _progress(
-            f"retrieve done — pubs={identified}, "
-            f"query_revisions={retrieval.revisions_used}"
-        )
-
-        _progress("verify: Crossref…")
-        verifications = verify_publications(
-            store=store,
-            publications=retrieval.publications,
-            mailto=cfg.crossref_mailto,
-        )
-        _progress(f"verify done — events={len(verifications)}")
-
-        if cfg.llm_enabled:
-            _progress("screen: LLM… (can take a few minutes)")
-            screening = screen_publications_llm(
-                store=store,
-                run_id=run_id,
-                question=q,
-                publications=retrieval.publications,
-                settings=cfg,
-                budget=budget,
-                pico=research_run.pico,
-            )
-            _progress(f"screen done — rows={len(screening)}")
-            _progress("synthesize: LLM…")
-            claims, theme_map = synthesize_evidence_llm(
-                store=store,
-                run_id=run_id,
-                question=q,
-                publications=retrieval.publications,
-                screening=screening,
-                settings=cfg,
-                budget=budget,
-            )
-            _progress(f"synthesize done — claims={len(claims)}")
-        else:
-            _progress("screen: heuristic…")
-            screening = screen_publications(
-                store=store,
-                run_id=run_id,
-                question=q,
-                publications=retrieval.publications,
-                pico=research_run.pico,
-            )
-            claims, theme_map = synthesize_evidence(
-                store=store,
-                run_id=run_id,
-                question=q,
-                publications=retrieval.publications,
-                screening=screening,
-            )
-
-        counts = compute_prisma_counts(
-            identified=identified,
-            after_dedupe=after_dedupe,
-            screening=screening,
-            claims_count=len(claims),
-            verifications=verifications,
-        )
-        log_prisma_counts(store=store, run_id=run_id, counts=counts)
-
-        relevant_count = counts["relevant"]
-        needs_review_count = counts["needs_review"]
-        llm_budget_hit = (
-            cfg.llm_enabled and budget.calls >= cfg.llm_max_calls_per_run
-        )
-        _progress(
-            f"prisma — relevant={relevant_count}, "
-            f"needs_review={needs_review_count}, irrelevant={counts['irrelevant']}"
-        )
-
-        _, _, outcome = _decide_termination(
-            has_publications=bool(retrieval.publications),
-            revisions_used=retrieval.revisions_used,
-            max_query_revisions=cfg.max_query_revisions,
-            relevant_count=relevant_count,
-            needs_review_count=needs_review_count,
-            draft_saved=False,
-            llm_budget_hit=False,
-        )
-
+        screening = []
+        claims = []
+        theme_map = None
         draft = None
-        if retrieval.publications:
+        verifications: list = []
+        counts: dict[str, int] = {}
+        relevant_count = 0
+        needs_review_count = 0
+        retrieval = None
+        llm_failed = False
+        llm_error_msg = ""
+
+        try:
             if cfg.llm_enabled:
-                _progress("draft: LLM… (often the slowest step)")
-                draft = build_draft_llm(
+                _progress("query_plan: LLM multi-theme plan…")
+                themes = build_query_plan_llm(
                     store=store,
                     run_id=run_id,
                     question=q,
-                    publications=retrieval.publications,
-                    claims=claims,
-                    theme_map=theme_map,
-                    stop_outcome=outcome,
                     settings=cfg,
                     budget=budget,
                     pico=research_run.pico,
-                    prisma_counts=counts,
+                )
+                research_run.themes = [t.name for t in themes]
+                store.save_research_run(research_run)
+                _progress(
+                    "query_plan done — "
+                    + ", ".join(f"{t.name!r}" for t in themes)
+                )
+                _progress("retrieve: OpenAlex multi-theme…")
+                retrieval = retrieve_multi_theme(
+                    store=store,
+                    run_id=run_id,
+                    themes=themes,
+                    mailto=cfg.openalex_mailto,
+                    per_theme_limit=PER_THEME_LIMIT,
                 )
             else:
-                draft = build_draft(
+                _progress("retrieve: OpenAlex single-query…")
+                retrieval = retrieve_with_adaptation(
+                    store=store,
+                    run_id=run_id,
+                    question=q,
+                    mailto=cfg.openalex_mailto,
+                    max_query_revisions=cfg.max_query_revisions,
+                    min_results=DEFAULT_MIN_RESULTS,
+                )
+
+            identified = len(retrieval.publications)
+            after_dedupe = identified
+            _progress(
+                f"retrieve done — pubs={identified}, "
+                f"query_revisions={retrieval.revisions_used}"
+            )
+
+            _progress("verify: Crossref…")
+            verifications = verify_publications(
+                store=store,
+                publications=retrieval.publications,
+                mailto=cfg.crossref_mailto,
+            )
+            _progress(f"verify done — events={len(verifications)}")
+
+            if cfg.llm_enabled:
+                _progress("screen: LLM… (can take a few minutes)")
+                screening = screen_publications_llm(
                     store=store,
                     run_id=run_id,
                     question=q,
                     publications=retrieval.publications,
-                    claims=claims,
-                    theme_map=theme_map,
-                    stop_outcome=outcome,
+                    settings=cfg,
+                    budget=budget,
                     pico=research_run.pico,
-                    prisma_counts=counts,
                 )
+                _progress(f"screen done — rows={len(screening)}")
+                _progress("synthesize: LLM…")
+                claims, theme_map = synthesize_evidence_llm(
+                    store=store,
+                    run_id=run_id,
+                    question=q,
+                    publications=retrieval.publications,
+                    screening=screening,
+                    settings=cfg,
+                    budget=budget,
+                )
+                _progress(f"synthesize done — claims={len(claims)}")
+            else:
+                _progress("screen: heuristic…")
+                screening = screen_publications(
+                    store=store,
+                    run_id=run_id,
+                    question=q,
+                    publications=retrieval.publications,
+                    pico=research_run.pico,
+                )
+                claims, theme_map = synthesize_evidence(
+                    store=store,
+                    run_id=run_id,
+                    question=q,
+                    publications=retrieval.publications,
+                    screening=screening,
+                )
+
+            counts = compute_prisma_counts(
+                identified=identified,
+                after_dedupe=after_dedupe,
+                screening=screening,
+                claims_count=len(claims),
+                verifications=verifications,
+            )
+            log_prisma_counts(store=store, run_id=run_id, counts=counts)
+            relevant_count = counts["relevant"]
+            needs_review_count = counts["needs_review"]
+            _progress(
+                f"prisma — relevant={relevant_count}, "
+                f"needs_review={needs_review_count}, "
+                f"irrelevant={counts['irrelevant']}"
+            )
+
+            _, _, outcome = _decide_termination(
+                has_publications=bool(retrieval.publications),
+                revisions_used=retrieval.revisions_used,
+                max_query_revisions=cfg.max_query_revisions,
+                relevant_count=relevant_count,
+                needs_review_count=needs_review_count,
+                draft_saved=False,
+                llm_budget_hit=False,
+            )
+
+            if retrieval.publications and theme_map is not None:
+                if cfg.llm_enabled:
+                    _progress("draft: LLM… (often the slowest step)")
+                    draft = build_draft_llm(
+                        store=store,
+                        run_id=run_id,
+                        question=q,
+                        publications=retrieval.publications,
+                        claims=claims,
+                        theme_map=theme_map,
+                        stop_outcome=outcome,
+                        settings=cfg,
+                        budget=budget,
+                        pico=research_run.pico,
+                        prisma_counts=counts,
+                    )
+                else:
+                    draft = build_draft(
+                        store=store,
+                        run_id=run_id,
+                        question=q,
+                        publications=retrieval.publications,
+                        claims=claims,
+                        theme_map=theme_map,
+                        stop_outcome=outcome,
+                        pico=research_run.pico,
+                        prisma_counts=counts,
+                    )
                 _progress(
                     "draft done"
                     + (
@@ -225,24 +272,55 @@ def run(question: str, settings: Settings | None = None) -> str:
                     )
                 )
 
+        except (LlmFailure, BudgetExhausted) as exc:
+            llm_failed = True
+            llm_error_msg = str(exc)
+            _progress(f"LLM HARD FAIL: {exc}")
+            if retrieval is None:
+                from academic_research_agent.pipelines.retrieve import RetrievalResult
+
+                retrieval = RetrievalResult()
+            if not counts and retrieval.publications and screening:
+                identified = len(retrieval.publications)
+                counts = compute_prisma_counts(
+                    identified=identified,
+                    after_dedupe=identified,
+                    screening=screening,
+                    claims_count=len(claims),
+                    verifications=verifications,
+                )
+                relevant_count = counts.get("relevant", 0)
+                needs_review_count = counts.get("needs_review", 0)
+            elif not counts:
+                counts = {
+                    "identified_openalex": len(retrieval.publications),
+                    "after_dedupe": len(retrieval.publications),
+                    "screened": 0,
+                    "relevant": 0,
+                    "irrelevant": 0,
+                    "needs_review": 0,
+                    "included_in_synthesis": 0,
+                    "crossref_verified": 0,
+                    "crossref_unverified": 0,
+                }
+
         llm_budget_hit = (
             cfg.llm_enabled and budget.calls >= cfg.llm_max_calls_per_run
         )
         status, stop_reason, outcome = _decide_termination(
-            has_publications=bool(retrieval.publications),
-            revisions_used=retrieval.revisions_used,
+            has_publications=bool(retrieval and retrieval.publications),
+            revisions_used=retrieval.revisions_used if retrieval else 0,
             max_query_revisions=cfg.max_query_revisions,
             relevant_count=relevant_count,
             needs_review_count=needs_review_count,
             draft_saved=draft is not None and relevant_count > 0,
             llm_budget_hit=llm_budget_hit and budget.calls > 0,
+            llm_failure=llm_failed,
         )
 
-        # If LLM was enabled but every stage fell back without successful paid-quality
-        # completion markers, still allow completed when draft+relevant exist and
-        # budget was not the blocker.
         if (
-            draft is not None
+            not llm_failed
+            and draft is not None
             and relevant_count > 0
             and not llm_budget_hit
         ):
@@ -257,11 +335,6 @@ def run(question: str, settings: Settings | None = None) -> str:
         store.save_research_run(research_run)
 
         if cfg.llm_enabled:
-            if budget.calls == 0:
-                _progress(
-                    "WARNING: LLM enabled but 0 calls succeeded — "
-                    "stages used heuristic fallback (see llm_fallback_* events)"
-                )
             store.save_run_event(
                 RunEvent(
                     run_id=run_id,
@@ -275,6 +348,8 @@ def run(question: str, settings: Settings | None = None) -> str:
                         "cost_usd": budget.cost_usd,
                         "events": budget.events,
                         "llm_used": budget.calls > 0,
+                        "llm_failure": llm_failed,
+                        "llm_error": llm_error_msg or None,
                     },
                 )
             )
@@ -287,13 +362,17 @@ def run(question: str, settings: Settings | None = None) -> str:
                 payload={
                     "outcome": outcome,
                     "prisma_counts": counts,
-                    "publications": len(retrieval.publications),
+                    "publications": len(retrieval.publications) if retrieval else 0,
                     "relevant": relevant_count,
                     "needs_review": needs_review_count,
-                    "revisions": retrieval.revisions_used,
+                    "revisions": retrieval.revisions_used if retrieval else 0,
                     "verifications": len(verifications),
                     "llm_calls": budget.calls,
                     "draft_path": draft.markdown_path if draft else None,
+                    "theme_queries": (
+                        retrieval.theme_queries if retrieval else []
+                    ),
+                    "llm_failure": llm_failed,
                 },
             )
         )
@@ -303,16 +382,18 @@ def run(question: str, settings: Settings | None = None) -> str:
             f"status: {status.value}\n"
             f"stop_reason: {stop_reason}\n"
             f"outcome: {outcome}\n"
-            f"publications: {len(retrieval.publications)}\n"
+            f"publications: {len(retrieval.publications) if retrieval else 0}\n"
             f"relevant: {relevant_count}\n"
             f"needs_review: {needs_review_count}\n"
-            f"query_revisions: {retrieval.revisions_used}\n"
+            f"query_revisions: {retrieval.revisions_used if retrieval else 0}\n"
+            f"themes: {len(retrieval.theme_queries) if retrieval else 0}\n"
             f"verifications: {len(verifications)}\n"
             f"llm_calls: {budget.calls}\n"
             f"llm_tokens_in: {budget.input_tokens}\n"
             f"llm_tokens_out: {budget.output_tokens}\n"
             f"prompt_logs: {prompt_log_dir}\n"
             f"draft: {draft.markdown_path if draft else 'none'}\n"
+            f"llm_error: {llm_error_msg or 'none'}\n"
             f"stack: OpenAlex + Crossref + {cfg.llm_model if cfg.llm_enabled else 'no-llm'}"
         )
     finally:

@@ -1,11 +1,9 @@
-"""LLM-backed synthesis with heuristic fallback."""
+"""LLM-backed synthesis (fail-hard when LLM enabled)."""
 
 from __future__ import annotations
 
 import json
 import re
-
-import httpx
 
 from academic_research_agent.config import Settings
 from academic_research_agent.models import (
@@ -16,10 +14,9 @@ from academic_research_agent.models import (
     ThemeMap,
 )
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
-from academic_research_agent.pipelines.llm_fallback import log_llm_fallback
-from academic_research_agent.pipelines.synthesize import synthesize_evidence
+from academic_research_agent.pipelines.llm_fallback import log_llm_failure
 from academic_research_agent.store import SQLiteStore
-from academic_research_agent.tools.llm_client import chat
+from academic_research_agent.tools.llm_client import LlmFailure, chat_with_retries
 
 
 def _extract_json_object(text: str) -> dict:
@@ -81,7 +78,9 @@ def synthesize_evidence_llm(
     ]
 
     try:
-        raw = chat(messages, settings=settings, budget=budget, stage="synthesize")
+        raw = chat_with_retries(
+            messages, settings=settings, budget=budget, stage="synthesize"
+        )
         data = _extract_json_object(raw)
         claims: list[Claim] = []
         for item in data.get("claims") or []:
@@ -115,19 +114,8 @@ def synthesize_evidence_llm(
         if not claims and not theme_map.themes:
             raise ValueError("empty LLM synthesis")
         return claims, theme_map
-    except (
-        BudgetExhausted,
-        ValueError,
-        json.JSONDecodeError,
-        OSError,
-        httpx.HTTPError,
-        httpx.RequestError,
-    ) as exc:
-        log_llm_fallback(store, run_id=run_id, stage="synthesize", exc=exc)
-        return synthesize_evidence(
-            store=store,
-            run_id=run_id,
-            question=question,
-            publications=publications,
-            screening=screening,
-        )
+    except (BudgetExhausted, LlmFailure, ValueError, json.JSONDecodeError) as exc:
+        log_llm_failure(store, run_id=run_id, stage="synthesize", exc=exc)
+        if isinstance(exc, LlmFailure):
+            raise
+        raise LlmFailure("synthesize", str(exc), cause=exc) from exc

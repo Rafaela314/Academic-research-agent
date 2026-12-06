@@ -9,8 +9,8 @@ Student/researcher needing a structured literature synthesis draft.
 
 ## Jobs to be done
 1. Clarify a wide question into themes and scope
-2. Retrieve candidates from OpenAlex (adapt query if results are poor)
-3. Screen, dedupe, synthesize, draft
+2. Plan multi-theme OpenAlex queries (LLM) and retrieve (adapt empty themes)
+3. Screen, dedupe, synthesize, draft (LLM fail-hard when enabled)
 4. Verify bibliography with Crossref
 
 ## PoC in scope

@@ -19,6 +19,8 @@ Any of:
 - `max_steps` / `max_query_revisions` / `max_retries` reached before COMPLETED
 - Too little evidence to support a full review (`insufficient_evidence`)
 - Unresolved `needs_review` items when human oversight is required (`awaiting_human_review`)
+- LLM stage failed after retries but some publications were already retrieved (`llm_failure`)
+- LLM call/token budget exhausted (`llm_budget_exhausted`)
 
 Keep available findings. Draft (if any) must state limitations explicitly.
 Reaching a limit ≠ sufficient scientific evidence.
@@ -26,7 +28,8 @@ Reaching a limit ≠ sufficient scientific evidence.
 ### FAILED (`status=failed`)
 - `empty_question`
 - `openalex_failure` (no usable retrieval)
+- `llm_failure` (LLM failed before usable retrieval/output when nothing salvageable)
 - `storage_failure`
 
 ## Configurable limits
-`MAX_STEPS`, `MAX_QUERY_REVISIONS`, `MAX_RETRIES` (env / settings)
+`MAX_STEPS`, `MAX_QUERY_REVISIONS`, `MAX_RETRIES`, `LLM_MAX_RETRIES` (env / settings)

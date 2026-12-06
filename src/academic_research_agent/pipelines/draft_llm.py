@@ -1,19 +1,17 @@
-"""LLM-backed narrative draft with template fallback."""
+"""LLM-backed narrative draft (fail-hard when LLM enabled)."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-import httpx
-
 from academic_research_agent.config import Settings
 from academic_research_agent.models import Claim, Draft, PicoLite, Publication, ThemeMap
-from academic_research_agent.pipelines.draft import _ref_line, build_draft
+from academic_research_agent.pipelines.draft import _ref_line
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
-from academic_research_agent.pipelines.llm_fallback import log_llm_fallback
+from academic_research_agent.pipelines.llm_fallback import log_llm_failure
 from academic_research_agent.store import SQLiteStore
-from academic_research_agent.tools.llm_client import chat
+from academic_research_agent.tools.llm_client import LlmFailure, chat_with_retries
 
 
 def build_draft_llm(
@@ -65,7 +63,9 @@ def build_draft_llm(
     ]
 
     try:
-        markdown = chat(messages, settings=settings, budget=budget, stage="draft")
+        markdown = chat_with_retries(
+            messages, settings=settings, budget=budget, stage="draft"
+        )
         if "## Abstract" not in markdown and "## Introduction" not in markdown:
             raise ValueError("draft missing required headings")
         if refs.strip() and refs.split("\n")[0] not in markdown:
@@ -84,23 +84,8 @@ def build_draft_llm(
                 sections={"raw_markdown": markdown},
             )
         )
-    except (
-        BudgetExhausted,
-        ValueError,
-        OSError,
-        httpx.HTTPError,
-        httpx.RequestError,
-    ) as exc:
-        log_llm_fallback(store, run_id=run_id, stage="draft", exc=exc)
-        return build_draft(
-            store=store,
-            run_id=run_id,
-            question=question,
-            publications=publications,
-            claims=claims,
-            theme_map=theme_map,
-            stop_outcome=stop_outcome,
-            pico=pico,
-            prisma_counts=prisma_counts,
-            output_dir=output_dir,
-        )
+    except (BudgetExhausted, LlmFailure, ValueError, OSError) as exc:
+        log_llm_failure(store, run_id=run_id, stage="draft", exc=exc)
+        if isinstance(exc, LlmFailure):
+            raise
+        raise LlmFailure("draft", str(exc), cause=exc) from exc

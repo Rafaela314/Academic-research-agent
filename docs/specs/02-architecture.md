@@ -30,8 +30,10 @@ ReAct orchestrator (fixed prompt, stop criteria, stop-reason log)
 | Europe PMC | later | biomedical + full text signals |
 
 ## Loop behavior (PoC)
-- Observe results → act (search / screen / draft / verify)
-- If retrieval is poor: **revise query** (visible adaptation)
+- Observe results → act (plan themes / search / screen / draft / verify)
+- **Multi-theme OpenAlex plan** (LLM): 3–5 complementary queries → merge + dedupe
+- If a theme returns zero hits: revise that query once (visible adaptation)
+- LLM stages retry then **fail hard** (`stop_reason=llm_failure`) when enabled
 - Retries + hard limits; human review checkpoints
 - On stop: write explicit **stop reason** to the run log
 
@@ -41,6 +43,7 @@ ReAct orchestrator (fixed prompt, stop criteria, stop-reason log)
 
 ## Failure policy
 - OpenAlex fail ⇒ stop before drafting
+- LLM fail after retries ⇒ `llm_failure` (no fake heuristic draft when LLM on)
 - Crossref miss ⇒ `UNVERIFIED` (never invent metadata)
 
 ## Non-goals (PoC)

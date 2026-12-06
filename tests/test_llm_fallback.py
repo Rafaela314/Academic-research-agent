@@ -18,7 +18,7 @@ def test_log_llm_fallback_persists_event(tmp_path) -> None:
         )
         events = store.list_run_events(run.id)
         assert len(events) == 1
-        assert events[0].step == "llm_fallback_screen"
+        assert events[0].step == "llm_failure_screen"
         assert "empty content" in events[0].message
         assert events[0].payload is not None
-        assert events[0].payload["fallback"] == "heuristic"
+        assert events[0].payload["fail_hard"] is True

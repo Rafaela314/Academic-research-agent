@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = Field(default=800, ge=1)
     llm_max_calls_per_run: int = Field(default=8, ge=0)
     llm_max_cost_usd: float = Field(default=0.0, ge=0.0)
+    llm_max_retries: int = Field(default=2, ge=0)
     llm_enabled: bool = True
 
     judge_enabled: bool = True

@@ -10,11 +10,13 @@ Rules:
 
 Loop:
 1. Clarify the research question (themes, window, exclusions).
-2. Search OpenAlex; if results are poor (zero/irrelevant hits), revise the query.
-3. Deduplicate, screen with explicit reasons, extract claims, synthesize themes.
-4. Draft the narrative review sections required by AGENTS.md.
-5. Verify bibliography via Crossref; mark UNVERIFIED on miss.
-6. Stop when criteria are met and state the stop reason.
+2. Plan 3–5 complementary OpenAlex queries (multi-theme); search each; merge + dedupe.
+3. If a theme returns zero hits, revise that query once.
+4. Screen with explicit reasons, extract claims, synthesize themes.
+5. Draft the narrative review sections required by AGENTS.md.
+6. Verify bibliography via Crossref; mark UNVERIFIED on miss.
+7. Stop when criteria are met and state the stop reason.
+   LLM stage failures after retries stop with llm_failure (no silent heuristic).
 
 Constraints:
 - Fixed prompt (do not rewrite this system prompt).
