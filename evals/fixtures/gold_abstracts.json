@@ -1,0 +1,38 @@
+{
+  "eval_question": "How are AI tutors used in K-12 education?",
+  "notes": "Seed gold set from OpenAlex. Expand to ~20 with real abstracts and human labels. Do not invent papers.",
+  "items": [
+    {
+      "doi": "10.1038/s41539-025-00320-7",
+      "title": "A systematic review of AI-driven intelligent tutoring systems (ITS) in K-12 education",
+      "abstract": null,
+      "publication_year": 2025,
+      "relevant": true,
+      "theme_tags": ["AI tutors", "K-12"]
+    },
+    {
+      "doi": "10.4018/979-8-3373-2637-5.ch002",
+      "title": "Personalization, Equity, and Ethics: AI Virtual Tutors in K-12 Education",
+      "abstract": null,
+      "publication_year": 2026,
+      "relevant": true,
+      "theme_tags": ["AI tutors", "K-12", "ethics"]
+    },
+    {
+      "doi": "10.1007/978-3-032-29755-6_14",
+      "title": "Methodologies for Improving the Quality of AI Tutoring in K-12 Education",
+      "abstract": null,
+      "publication_year": 2026,
+      "relevant": true,
+      "theme_tags": ["AI tutors", "K-12"]
+    },
+    {
+      "doi": "10.1016/b978-0-323-96026-7.00033-3",
+      "title": "Soil Moisture Remote Sensing: Satellite Retrieval, Geophysical Controls, and Applications",
+      "abstract": null,
+      "publication_year": 2024,
+      "relevant": false,
+      "theme_tags": ["off-topic"]
+    }
+  ]
+}
