@@ -17,8 +17,8 @@ Judge mean is filled by `python -m evals.llm_judge --run-id <RUN_ID>`.
 | Cycle | Date | Run ID | Stop reason | Pubs | Relevant | Needs review | LLM calls | Tokens in/out | Gold n | Precision | Recall | F1 | Dup rate | Crossref verified/attempted | Judge mean (llama3.2:3b) | What changed this cycle | Observation / next lever |
 |---:|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---:|---|---|
 | 1 | 2026-12-06 | 54cb6920 | draft_completed | 20 | 4 | 2 | 6 | 4313/3621 | 20 | 0.85 | 1.00 | 0.92 | 0.00 | 17/20 |  | Baseline run (no change); gold realigned to dyslexia/games | Heuristic screen eval vs new gold; expand gold toward ~20 |
-| 2 | 2026-12-06 | 3a6f5f0a | draft_completed | 20 | 11 | 0 | 6 | 6370/4638 | 20 | 0.85 | 1.00 | 0.92 | 0.00 | 17/20 |  |  |  |
-| 3 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| 2 | 2026-12-06 | 3a6f5f0a | draft_completed | 20 | 11 | 0 | 6 | 6370/4638 | 20 | 0.85 | 1.00 | 0.92 | 0.00 | 17/20 |  | language allowlist en\|es; plan still produced Spanish theme | more relevant (11) but likely looser screen |
+| 3 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | screen rubric 5-criteria (Yes/No/Unclear) |  |
 | 4 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | 5 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 

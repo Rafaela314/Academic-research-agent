@@ -24,6 +24,41 @@ _STATUS = {
     "needs_review": ScreeningStatus.NEEDS_REVIEW,
 }
 
+_CRITERION_KEYS = (
+    "population",
+    "intervention",
+    "outcomes",
+    "evidence_type",
+    "link",
+)
+
+SCREEN_SYSTEM = (
+    "You screen academic publications for a narrative review using five "
+    "Yes/No/Unclear criteria on title+abstract only.\n"
+    "Criteria:\n"
+    "1) population — children with dyslexia or dyslexia-related reading "
+    "difficulties?\n"
+    "2) intervention — video games or game-based digital interventions?\n"
+    "3) outcomes — reading-related outcomes (accuracy, fluency, speed, "
+    "decoding, or comprehension)?\n"
+    "4) evidence_type — empirical findings or systematic synthesis of "
+    "research?\n"
+    "5) link — direct relationship between the intervention and "
+    "reading-related outcomes?\n"
+    "Classification rule:\n"
+    "- all five Yes → status relevant\n"
+    "- any No → status irrelevant\n"
+    "- no No but at least one Unclear → status needs_review\n"
+    "Reply with a JSON array only. Each item must include:\n"
+    "publication_id, status (relevant|irrelevant|needs_review), "
+    "reason (short), criteria "
+    '{"population":"Yes|No|Unclear",'
+    '"intervention":"Yes|No|Unclear",'
+    '"outcomes":"Yes|No|Unclear",'
+    '"evidence_type":"Yes|No|Unclear",'
+    '"link":"Yes|No|Unclear"}.'
+)
+
 
 def _extract_json_array(text: str) -> list[dict]:
     """Parse a JSON array; recover complete objects from truncated output."""
@@ -53,6 +88,48 @@ def _extract_json_array(text: str) -> list[dict]:
     return objects
 
 
+def _norm_answer(value: object) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if text in {"yes", "y", "true"}:
+        return "Yes"
+    if text in {"no", "n", "false"}:
+        return "No"
+    if text in {"unclear", "u", "unknown", "maybe"}:
+        return "Unclear"
+    return None
+
+
+def status_from_criteria(criteria: dict | None) -> ScreeningStatus | None:
+    """Apply the 5-criteria rule; None if criteria incomplete."""
+    if not isinstance(criteria, dict):
+        return None
+    answers = [_norm_answer(criteria.get(k)) for k in _CRITERION_KEYS]
+    if any(a is None for a in answers):
+        return None
+    if any(a == "No" for a in answers):
+        return ScreeningStatus.IRRELEVANT
+    if any(a == "Unclear" for a in answers):
+        return ScreeningStatus.NEEDS_REVIEW
+    return ScreeningStatus.RELEVANT
+
+
+def _reason_from_item(item: dict, status: ScreeningStatus) -> str:
+    criteria = item.get("criteria") if isinstance(item.get("criteria"), dict) else {}
+    bits = []
+    for key in _CRITERION_KEYS:
+        ans = _norm_answer(criteria.get(key))
+        if ans:
+            bits.append(f"{key}={ans}")
+    base = str(item.get("reason") or "").strip()
+    if bits and base:
+        return f"{base} [{', '.join(bits)}]"[:500]
+    if bits:
+        return f"criteria: {', '.join(bits)}"[:500]
+    return base or f"llm_screen:{status.value}"
+
+
 def _screen_batch(
     *,
     store: SQLiteStore,
@@ -74,15 +151,7 @@ def _screen_batch(
     ]
     pico_txt = pico.model_dump() if pico else {}
     messages = [
-        {
-            "role": "system",
-            "content": (
-                "You screen papers for a narrative review. "
-                "Reply with JSON array only. "
-                "Each item: publication_id, status "
-                "(relevant|irrelevant|needs_review), reason (short)."
-            ),
-        },
+        {"role": "system", "content": SCREEN_SYSTEM},
         {
             "role": "user",
             "content": (
@@ -106,12 +175,15 @@ def _screen_batch(
     results: list[RunPublication] = []
     for pub in pubs:
         item = by_id.get(pub.id) or {}
-        status = _STATUS.get(str(item.get("status", "")).lower())
+        criteria = item.get("criteria") if isinstance(item.get("criteria"), dict) else {}
+        status = status_from_criteria(criteria)
+        if status is None:
+            status = _STATUS.get(str(item.get("status", "")).lower())
         if status is None:
             status = ScreeningStatus.NEEDS_REVIEW
             reason = "llm_screen_unparsed"
         else:
-            reason = str(item.get("reason") or "llm_screen")
+            reason = _reason_from_item(item, status)
         results.append(
             store.save_run_publication(
                 RunPublication(
