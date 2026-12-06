@@ -1,0 +1,32 @@
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Local data & DB
+data/raw/
+data/processed/
+data/**/*.sqlite
+data/**/*.db
+*.sqlite
+*.db
+
+# Notebooks / OS
+.ipynb_checkpoints/
+.DS_Store
+
+# IDE (keep .cursor rules/skills tracked)
+.idea/
+*.swp
