@@ -1,1 +1,1 @@
-"""Package placeholder — implemented in later phases."""
+"""Pipeline stages for the narrative-review PoC."""
