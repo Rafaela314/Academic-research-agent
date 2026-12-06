@@ -10,6 +10,7 @@ from pathlib import Path
 
 from academic_research_agent.config import Settings, get_settings
 from academic_research_agent.models import EvalRun, EvalRunResult
+from academic_research_agent.pipelines.iteration_log import update_cycle_judge_mean
 from academic_research_agent.pipelines.llm_budget import LlmBudget
 from academic_research_agent.store import SQLiteStore
 from academic_research_agent.tools.llm_client import chat
@@ -155,6 +156,12 @@ def main() -> int:
     )
     parser.add_argument("--draft", type=Path, default=None)
     parser.add_argument("--run-id", type=str, default=None)
+    parser.add_argument("--cycle", type=int, default=None)
+    parser.add_argument(
+        "--no-iteration-log",
+        action="store_true",
+        help="Do not write judge_mean into docs/iteration-log.md",
+    )
     args = parser.parse_args()
 
     settings = get_settings()
@@ -175,6 +182,18 @@ def main() -> int:
     print(f"draft: {path}")
     for row in rows:
         print(f"{row.metric_name}: {row.metric_value:.2f}")
+
+    if not args.no_iteration_log:
+        cycle = update_cycle_judge_mean(
+            judge_mean=float(result["mean"]),
+            run_id=args.run_id,
+            cycle=args.cycle,
+            log_path=Path(settings.iteration_log_path),
+        )
+        if cycle is None:
+            print("iteration-log: no matching cycle row found")
+        else:
+            print(f"iteration-log: updated cycle {cycle} judge_mean")
     return 0
 
 

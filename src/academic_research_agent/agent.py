@@ -14,6 +14,12 @@ from academic_research_agent.pipelines.prisma_counts import (
     compute_prisma_counts,
     log_prisma_counts,
 )
+from academic_research_agent.pipelines.iteration_log import (
+    export_reference_lists,
+    record_run_in_iteration_log,
+    relevant_counts_by_theme,
+    theme_coverage_report,
+)
 from academic_research_agent.pipelines.query_plan_llm import build_query_plan_llm
 from academic_research_agent.pipelines.retrieve import (
     retrieve_multi_theme,
@@ -364,6 +370,58 @@ def run(question: str, settings: Settings | None = None) -> str:
                 )
             )
 
+        theme_queries = retrieval.theme_queries if retrieval else []
+        rel_by_theme = (
+            relevant_counts_by_theme(retrieval.publications, screening)
+            if retrieval and screening
+            else {}
+        )
+        # Always evaluate relevant quota for planned themes (0 if none tagged).
+        for t in theme_queries:
+            rel_by_theme.setdefault(str(t.get("name") or "?"), 0)
+        _, thin_themes = theme_coverage_report(
+            theme_queries,
+            min_pubs_per_theme=cfg.min_pubs_per_theme,
+            relevant_by_theme=rel_by_theme,
+        )
+        if thin_themes:
+            _progress(
+                f"WARNING: theme coverage below "
+                f"{cfg.min_pubs_per_theme}/theme → {', '.join(thin_themes)}"
+            )
+
+        refs_path = None
+        if retrieval and retrieval.publications:
+            refs_path = export_reference_lists(
+                run_id=run_id,
+                publications=retrieval.publications,
+                screening=screening,
+            )
+            _progress(f"refs export — {refs_path}")
+
+        verified = int(counts.get("crossref_verified", 0)) if counts else 0
+        unverified = int(counts.get("crossref_unverified", 0)) if counts else 0
+        log_path, cycle_n, _ = record_run_in_iteration_log(
+            run_id=run_id,
+            question=q,
+            stop_reason=stop_reason,
+            pubs=len(retrieval.publications) if retrieval else 0,
+            relevant=relevant_count,
+            needs_review=needs_review_count,
+            llm_calls=budget.calls,
+            tokens_in=budget.input_tokens,
+            tokens_out=budget.output_tokens,
+            crossref_verified=verified,
+            crossref_attempted=verified + unverified,
+            theme_queries=theme_queries,
+            draft_path=draft.markdown_path if draft else None,
+            refs_path=str(refs_path) if refs_path else None,
+            min_pubs_per_theme=cfg.min_pubs_per_theme,
+            relevant_by_theme=rel_by_theme,
+            log_path=Path(cfg.iteration_log_path),
+        )
+        _progress(f"iteration-log updated — cycle {cycle_n} → {log_path}")
+
         store.save_run_event(
             RunEvent(
                 run_id=run_id,
@@ -379,10 +437,11 @@ def run(question: str, settings: Settings | None = None) -> str:
                     "verifications": len(verifications),
                     "llm_calls": budget.calls,
                     "draft_path": draft.markdown_path if draft else None,
-                    "theme_queries": (
-                        retrieval.theme_queries if retrieval else []
-                    ),
+                    "theme_queries": theme_queries,
                     "llm_failure": llm_failed,
+                    "refs_path": str(refs_path) if refs_path else None,
+                    "thin_themes": thin_themes,
+                    "iteration_cycle": cycle_n,
                 },
             )
         )
@@ -396,13 +455,16 @@ def run(question: str, settings: Settings | None = None) -> str:
             f"relevant: {relevant_count}\n"
             f"needs_review: {needs_review_count}\n"
             f"query_revisions: {retrieval.revisions_used if retrieval else 0}\n"
-            f"themes: {len(retrieval.theme_queries) if retrieval else 0}\n"
+            f"themes: {len(theme_queries)}\n"
+            f"thin_themes: {', '.join(thin_themes) if thin_themes else 'none'}\n"
             f"verifications: {len(verifications)}\n"
             f"llm_calls: {budget.calls}\n"
             f"llm_tokens_in: {budget.input_tokens}\n"
             f"llm_tokens_out: {budget.output_tokens}\n"
             f"prompt_logs: {prompt_log_dir}\n"
             f"draft: {draft.markdown_path if draft else 'none'}\n"
+            f"refs: {refs_path or 'none'}\n"
+            f"iteration_log: {log_path} (cycle {cycle_n})\n"
             f"llm_error: {llm_error_msg or 'none'}\n"
             f"stack: OpenAlex + Crossref + {cfg.llm_model if cfg.llm_enabled else 'no-llm'}"
         )

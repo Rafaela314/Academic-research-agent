@@ -41,23 +41,38 @@ def _norm_title(title: str) -> str:
     return re.sub(r"\s+", " ", title.lower().strip())
 
 
+def _theme_set(pub: Publication) -> set[str]:
+    raw = (pub.source_ids or {}).get("themes") or ""
+    return {t.strip() for t in raw.split(",") if t.strip()}
+
+
+def _merge_themes(into: Publication, other: Publication) -> None:
+    themes = sorted(_theme_set(into) | _theme_set(other))
+    ids = dict(into.source_ids or {})
+    if themes:
+        ids["themes"] = ",".join(themes)
+    into.source_ids = ids
+
+
 def dedupe_publications(pubs: list[Publication]) -> list[Publication]:
-    """Dedupe by DOI first, else normalized title + year."""
-    seen_doi: set[str] = set()
-    seen_title_year: set[tuple[str, int | None]] = set()
+    """Dedupe by DOI first, else normalized title + year (merge theme tags)."""
+    seen_doi: dict[str, Publication] = {}
+    seen_title_year: dict[tuple[str, int | None], Publication] = {}
     out: list[Publication] = []
     for pub in pubs:
         doi = (pub.doi or "").strip().lower()
         if doi:
             if doi in seen_doi:
+                _merge_themes(seen_doi[doi], pub)
                 continue
-            seen_doi.add(doi)
+            seen_doi[doi] = pub
             out.append(pub)
             continue
         key = (_norm_title(pub.title), pub.publication_year)
         if key in seen_title_year:
+            _merge_themes(seen_title_year[key], pub)
             continue
-        seen_title_year.add(key)
+        seen_title_year[key] = pub
         out.append(pub)
     return out
 
@@ -189,6 +204,16 @@ def retrieve_multi_theme(
                 "results_count": len(pubs),
             }
         )
+        for pub in pubs:
+            ids = dict(pub.source_ids or {})
+            existing = {
+                t.strip()
+                for t in (ids.get("themes") or "").split(",")
+                if t.strip()
+            }
+            existing.add(theme.name)
+            ids["themes"] = ",".join(sorted(existing))
+            pub.source_ids = ids
         merged.extend(pubs)
 
     unique = dedupe_publications(merged)

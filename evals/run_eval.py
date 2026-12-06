@@ -15,6 +15,7 @@ from academic_research_agent.models import (
     ScreeningStatus,
     SourceApi,
 )
+from academic_research_agent.pipelines.iteration_log import update_cycle_eval_metrics
 from academic_research_agent.pipelines.screen import classify_publication
 from academic_research_agent.store import SQLiteStore
 from evals.metrics import (
@@ -123,6 +124,18 @@ def persist_results(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run PoC screening eval")
     parser.add_argument("--fixture", type=Path, default=FIXTURE_PATH)
+    parser.add_argument(
+        "--run-id",
+        type=str,
+        default=None,
+        help="Update this run's cycle row in iteration-log (default: latest)",
+    )
+    parser.add_argument("--cycle", type=int, default=None, help="Cycle number to update")
+    parser.add_argument(
+        "--no-iteration-log",
+        action="store_true",
+        help="Do not write metrics into docs/iteration-log.md",
+    )
     args = parser.parse_args()
     gold = load_gold(args.fixture)
     metrics = evaluate_screening(gold)
@@ -133,6 +146,22 @@ def main() -> int:
     print(f"eval_run_id: {eval_id}")
     for row in saved:
         print(f"{row.metric_name}: {row.metric_value:.4f}")
+
+    if not args.no_iteration_log:
+        cycle = update_cycle_eval_metrics(
+            gold_n=len(gold.get("items") or []),
+            precision=float(metrics["precision"]),
+            recall=float(metrics["recall"]),
+            f1=float(metrics["f1"]),
+            duplicate_rate=float(metrics["duplicate_rate"]),
+            run_id=args.run_id,
+            cycle=args.cycle,
+            log_path=Path(settings.iteration_log_path),
+        )
+        if cycle is None:
+            print("iteration-log: no matching cycle row found")
+        else:
+            print(f"iteration-log: updated cycle {cycle} eval columns")
     return 0
 
 

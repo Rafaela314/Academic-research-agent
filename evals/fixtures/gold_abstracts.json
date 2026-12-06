@@ -1,38 +1,170 @@
 {
-  "eval_question": "How are AI tutors used in K-12 education?",
-  "notes": "Seed gold set from OpenAlex. Expand to ~20 with real abstracts and human labels. Do not invent papers.",
+  "eval_question": "Can video games improve reading skills in children with dyslexia?",
+  "notes": "Gold labels aligned to the PoC research question (dyslexia + games + reading). Seeded from OpenAlex/Crossref-backed run 54cb6920; human-relevant flags are independent of the agent screen. Expand toward ~20 with real papers only — do not invent DOIs/titles.",
   "items": [
     {
-      "doi": "10.1038/s41539-025-00320-7",
-      "title": "A systematic review of AI-driven intelligent tutoring systems (ITS) in K-12 education",
+      "doi": "10.3724/sp.j.1042.2021.01000",
+      "title": "Effects of action video games on reading skills of individuals with developmental dyslexia and its internal mechanisms",
       "abstract": null,
-      "publication_year": 2025,
+      "publication_year": 2021,
       "relevant": true,
-      "theme_tags": ["AI tutors", "K-12"]
+      "theme_tags": ["action video games", "dyslexia", "reading"]
     },
     {
-      "doi": "10.4018/979-8-3373-2637-5.ch002",
-      "title": "Personalization, Equity, and Ethics: AI Virtual Tutors in K-12 Education",
+      "doi": "10.1167/17.10.639",
+      "title": "Action video games improve reading and cross-modal attentional shifting as well as phonological skills in English-speaking children with dyslexia",
       "abstract": null,
-      "publication_year": 2026,
+      "publication_year": 2017,
       "relevant": true,
-      "theme_tags": ["AI tutors", "K-12", "ethics"]
+      "theme_tags": ["action video games", "dyslexia", "phonological skills"]
     },
     {
-      "doi": "10.1007/978-3-032-29755-6_14",
-      "title": "Methodologies for Improving the Quality of AI Tutoring in K-12 Education",
-      "abstract": null,
-      "publication_year": 2026,
-      "relevant": true,
-      "theme_tags": ["AI tutors", "K-12"]
-    },
-    {
-      "doi": "10.1016/b978-0-323-96026-7.00033-3",
-      "title": "Soil Moisture Remote Sensing: Satellite Retrieval, Geophysical Controls, and Applications",
+      "doi": "10.1080/23273798.2024.2411696",
+      "title": "Can playing video games enhance reading skills through more efficient serial visual search mechanisms? Insights from an eye tracking study",
       "abstract": null,
       "publication_year": 2024,
+      "relevant": true,
+      "theme_tags": ["video games", "reading", "visual search"]
+    },
+    {
+      "doi": "10.1038/d43978-022-00012-5",
+      "title": "Video games can help children improve reading skills",
+      "abstract": null,
+      "publication_year": 2022,
+      "relevant": true,
+      "theme_tags": ["video games", "reading", "children"]
+    },
+    {
+      "doi": "10.5040/9781350269743.ch-4",
+      "title": "REVERSE-ENGINEERING STORIES IN THE LITERATURE CLASSROOM: LINKING VIDEO GAMES AND TRADITIONAL NARRATIVES TO FOSTER CRITICAL READING SKILLS",
+      "abstract": null,
+      "publication_year": 2022,
+      "relevant": true,
+      "theme_tags": ["classroom", "critical reading", "off-scope-dyslexia"]
+    },
+    {
+      "doi": "10.1117/12.546561",
+      "title": "On children's dyslexia with NIRS",
+      "abstract": null,
+      "publication_year": 2003,
       "relevant": false,
-      "theme_tags": ["off-topic"]
+      "theme_tags": ["dyslexia", "NIRS", "no-games"]
+    },
+    {
+      "doi": "10.12968/eyed.2023.23.21.s8",
+      "title": "Supporting children – Dyslexia.",
+      "abstract": null,
+      "publication_year": 2023,
+      "relevant": false,
+      "theme_tags": ["dyslexia", "support", "no-games"]
+    },
+    {
+      "doi": "10.1109/iembs.2004.1403075",
+      "title": "School children dyslexia analysis using self organizing maps",
+      "abstract": null,
+      "publication_year": 2005,
+      "relevant": false,
+      "theme_tags": ["dyslexia", "SOM", "no-games"]
+    },
+    {
+      "doi": "10.1007/s40473-019-00178-1",
+      "title": "Neuroplasticity and Cognitive Training in Schizophrenia",
+      "abstract": null,
+      "publication_year": 2019,
+      "relevant": false,
+      "theme_tags": ["off-topic", "schizophrenia"]
+    },
+    {
+      "doi": "10.1093/schbul/sbn170",
+      "title": "Neuroplasticity-Based Cognitive Training in Schizophrenia: An Interim Report on the Effects 6 Months Later",
+      "abstract": null,
+      "publication_year": 2009,
+      "relevant": false,
+      "theme_tags": ["off-topic", "schizophrenia"]
+    },
+    {
+      "doi": "10.1016/j.nicl.2018.01.030",
+      "title": "Neuroplasticity of cognitive control networks following cognitive training for chronic traumatic brain injury",
+      "abstract": null,
+      "publication_year": 2018,
+      "relevant": false,
+      "theme_tags": ["off-topic", "TBI"]
+    },
+    {
+      "doi": "10.31887/dcns.2013.15.1/dpark",
+      "title": "The aging mind: neuroplasticity in response to cognitive training",
+      "abstract": null,
+      "publication_year": 2013,
+      "relevant": false,
+      "theme_tags": ["off-topic", "aging"]
+    },
+    {
+      "doi": "10.1037/0012-1649.41.1.225",
+      "title": "Predicting Improvement After First-Grade Reading Difficulties: The Effects of Oral Language, Emergent Literacy, and Behavior Skills",
+      "abstract": null,
+      "publication_year": 2005,
+      "relevant": false,
+      "theme_tags": ["reading difficulties", "no-games"]
+    },
+    {
+      "doi": "10.22616/reep.2018.022",
+      "title": "Meaningful Reading Skills for Improvement of Biological Literacy in Primary School",
+      "abstract": null,
+      "publication_year": 2018,
+      "relevant": false,
+      "theme_tags": ["off-topic", "biological literacy"]
+    },
+    {
+      "doi": "10.1016/j.cub.2013.01.044",
+      "title": "Action Video Games Make Dyslexic Children Read Better",
+      "abstract": null,
+      "publication_year": 2013,
+      "relevant": true,
+      "theme_tags": ["action video games", "dyslexia", "children", "reading"]
+    },
+    {
+      "doi": "10.1038/s41598-017-05826-8",
+      "title": "Action video games improve reading abilities and visual-to-auditory attentional shifting in English-speaking children with dyslexia",
+      "abstract": null,
+      "publication_year": 2017,
+      "relevant": true,
+      "theme_tags": ["action video games", "dyslexia", "children", "reading", "attention"]
+    },
+    {
+      "openalex_id": "W2781970444",
+      "doi": "10.1038/s41598-017-18878-7",
+      "title": "Neither action nor phonological video games make dyslexic children read better",
+      "abstract": null,
+      "publication_year": 2018,
+      "relevant": true,
+      "theme_tags": ["action video games", "phonological games", "dyslexia", "children", "reading", "null findings"]
+    },
+    {
+      "openalex_id": "W3128476337",
+      "doi": "10.3390/brainsci11020171",
+      "title": "Action Video Games Enhance Attentional Control and Phonological Decoding in Children with Developmental Dyslexia",
+      "abstract": null,
+      "publication_year": 2021,
+      "relevant": true,
+      "theme_tags": ["action video games", "developmental dyslexia", "children", "phonological decoding"]
+    },
+    {
+      "openalex_id": "W3159982905",
+      "doi": "10.1038/s41598-021-98146-x",
+      "title": "Action video game training improves text reading accuracy, rate and comprehension in children with dyslexia: a randomized controlled trial",
+      "abstract": null,
+      "publication_year": 2021,
+      "relevant": true,
+      "theme_tags": ["action video games", "dyslexia", "children", "reading comprehension", "randomized controlled trial"]
+    },
+    {
+      "openalex_id": "W4393045264",
+      "doi": "10.1038/s41539-024-00230-0",
+      "title": "Action video games normalise the phonemic awareness in pre-readers at risk for developmental dyslexia",
+      "abstract": null,
+      "publication_year": 2024,
+      "relevant": true,
+      "theme_tags": ["action video games", "dyslexia risk", "children", "phonemic awareness", "pre-readers"]
     }
   ]
 }

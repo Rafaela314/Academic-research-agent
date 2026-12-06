@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     crossref_mailto: str = "you@example.com"
     # ISO 639-1 codes, comma-separated (OpenAlex language filter).
     openalex_languages: str = "en,es"
+    # Soft coverage goal: warn if a theme query returns fewer hits.
+    min_pubs_per_theme: int = Field(default=2, ge=0)
 
     def openalex_language_list(self) -> list[str]:
         codes = [
@@ -48,6 +50,7 @@ class Settings(BaseSettings):
         return codes or ["en", "es"]
 
     sqlite_path: str = "data/academic_research_agent.sqlite"
+    iteration_log_path: str = "docs/iteration-log.md"
 
     max_steps: int = Field(default=20, ge=1)
     max_query_revisions: int = Field(default=3, ge=0)

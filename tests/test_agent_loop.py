@@ -51,13 +51,16 @@ def test_run_adapts_query_and_logs_stop_reason(tmp_path, monkeypatch) -> None:
         openalex_mailto="t@e.com",
         crossref_mailto="t@e.com",
         llm_enabled=False,
+        iteration_log_path=str(tmp_path / "iteration-log.md"),
     )
     output = run("AI tutors learners", settings=settings)
 
     assert "stop_reason: draft_completed" in output
     assert "outcome: completed" in output
+    assert "iteration_log:" in output
     assert len(calls) >= 2
     assert any("review" in c for c in calls)
+    assert (tmp_path / "iteration-log.md").is_file()
 
     with SQLiteStore(db_path) as store:
         run_id = output.split("run_id: ")[1].split("\n")[0]

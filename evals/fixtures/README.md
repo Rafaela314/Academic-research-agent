@@ -1,19 +1,21 @@
-# Gold abstract fixtures
+# Eval fixtures
 
-Human-labelled set for PoC screening metrics (recall / precision / F1).
+## `gold_abstracts.json`
 
-## Rules
-- Use **real** papers (OpenAlex / publisher pages).
-- Do **not** invent titles, DOIs, or abstracts.
-- Keep one fixed `eval_question` for the whole set.
-- Target size: ~20 items (seed has 4).
+Human-labelled abstracts for PoC screening metrics.
 
-## How to expand
-1. Run OpenAlex search for the eval question (and a few off-topic queries for negatives).
-2. Copy `doi`, `title`, `abstract` (when available), `publication_year`.
-3. Set `relevant` to `true` / `false` yourself.
-4. Optionally add `theme_tags`.
-5. Re-run `python -m evals.run_eval`.
+- Keep one fixed `eval_question` for the whole set — must match the iteration-log research question.
+- Current question: **Can video games improve reading skills in children with dyslexia?**
+- Labels (`relevant`) are human decisions; do not copy agent screening blindly.
+- Prefer real DOIs/titles from OpenAlex/Crossref; never invent papers.
+- Expand toward ~20 items; include clear off-topic negatives.
 
-## Matching
-Eval matching prefers DOI; falls back to normalized title.
+## Alignment
+
+| Artifact | Must use same question |
+|---|---|
+| `evals/fixtures/gold_abstracts.json` → `eval_question` | yes |
+| `docs/iteration-log.md` fixed question | yes |
+| Agent CLI runs used for Cycle comparison of eval metrics | same question preferred |
+
+Agent runs on other questions are still logged, but `python -m evals.run_eval` only scores against this gold fixture.
