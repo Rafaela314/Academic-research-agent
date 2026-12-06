@@ -36,6 +36,16 @@ class Settings(BaseSettings):
 
     openalex_mailto: str = "you@example.com"
     crossref_mailto: str = "you@example.com"
+    # ISO 639-1 codes, comma-separated (OpenAlex language filter).
+    openalex_languages: str = "en,es"
+
+    def openalex_language_list(self) -> list[str]:
+        codes = [
+            c.strip().lower()
+            for c in self.openalex_languages.split(",")
+            if c.strip()
+        ]
+        return codes or ["en", "es"]
 
     sqlite_path: str = "data/academic_research_agent.sqlite"
 

@@ -142,6 +142,7 @@ def run(question: str, settings: Settings | None = None) -> str:
                     themes=themes,
                     mailto=cfg.openalex_mailto,
                     per_theme_limit=PER_THEME_LIMIT,
+                    languages=cfg.openalex_language_list(),
                 )
                 if len(retrieval.publications) > cfg.llm_max_publications:
                     retrieval.publications = retrieval.publications[
@@ -160,6 +161,7 @@ def run(question: str, settings: Settings | None = None) -> str:
                     mailto=cfg.openalex_mailto,
                     max_query_revisions=cfg.max_query_revisions,
                     min_results=DEFAULT_MIN_RESULTS,
+                    languages=cfg.openalex_language_list(),
                 )
 
             identified = len(retrieval.publications)

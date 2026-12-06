@@ -15,7 +15,7 @@ def test_run_adapts_query_and_logs_stop_reason(tmp_path, monkeypatch) -> None:
     db_path = tmp_path / "agent.sqlite"
     calls: list[str] = []
 
-    def fake_search(query, *, mailto, limit=10, client=None):
+    def fake_search(query, *, mailto, limit=10, client=None, languages=None):
         calls.append(query)
         if "review" in query:
             return [

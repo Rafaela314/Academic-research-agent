@@ -71,16 +71,18 @@ def retrieve_with_adaptation(
     max_query_revisions: int,
     min_results: int = 1,
     limit: int = 10,
+    languages: list[str] | None = None,
     search_fn: SearchFn | None = None,
 ) -> RetrievalResult:
     search = search_fn or search_works
     attempts = max_query_revisions + 1
     previous_query_id: str | None = None
     result = RetrievalResult()
+    lang = languages or ["en", "es"]
 
     for attempt in range(attempts):
         query_text = revise_query(question, attempt)
-        pubs = search(query_text, mailto=mailto, limit=limit)
+        pubs = search(query_text, mailto=mailto, limit=limit, languages=lang)
         saved_query = store.save_search_query(
             SearchQuery(
                 run_id=run_id,
@@ -101,7 +103,11 @@ def retrieve_with_adaptation(
                 step="retrieve",
                 tool_name="openalex",
                 message=f"query attempt {attempt}: {len(pubs)} hits",
-                payload={"query": query_text, "results_count": len(pubs)},
+                payload={
+                    "query": query_text,
+                    "results_count": len(pubs),
+                    "languages": lang,
+                },
             )
         )
 
@@ -121,6 +127,7 @@ def retrieve_multi_theme(
     themes: list[ThemeQuery],
     mailto: str,
     per_theme_limit: int = 8,
+    languages: list[str] | None = None,
     search_fn: SearchFn | None = None,
 ) -> RetrievalResult:
     """Run one OpenAlex search per theme; revise empty themes once; merge+dedupe."""
@@ -128,10 +135,13 @@ def retrieve_multi_theme(
     result = RetrievalResult()
     merged: list[Publication] = []
     revisions = 0
+    lang = languages or ["en", "es"]
 
     for theme in themes:
         query_text = theme.query
-        pubs = search(query_text, mailto=mailto, limit=per_theme_limit)
+        pubs = search(
+            query_text, mailto=mailto, limit=per_theme_limit, languages=lang
+        )
         saved = store.save_search_query(
             SearchQuery(
                 run_id=run_id,
@@ -142,7 +152,9 @@ def retrieve_multi_theme(
         )
         if len(pubs) == 0:
             revised = revise_query(query_text, 1)
-            pubs = search(revised, mailto=mailto, limit=per_theme_limit)
+            pubs = search(
+                revised, mailto=mailto, limit=per_theme_limit, languages=lang
+            )
             revisions += 1
             store.save_search_query(
                 SearchQuery(
@@ -166,6 +178,7 @@ def retrieve_multi_theme(
                     "query": query_text,
                     "rationale": theme.rationale,
                     "results_count": len(pubs),
+                    "languages": lang,
                 },
             )
         )

@@ -73,6 +73,8 @@ def build_query_plan_llm(
                 "Produce 3 to 5 complementary OpenAlex search queries covering "
                 "distinct angles (population, intervention, outcomes, mechanisms, "
                 "reviews). Queries must be concise keyword strings, not full sentences. "
+                "Include at least one theme with Spanish keywords when Spanish "
+                "is in the allowed languages (e.g. videojuegos dislexia lectura). "
                 "Do not invent paper titles or DOIs."
             ),
         },
@@ -81,6 +83,7 @@ def build_query_plan_llm(
             "content": (
                 f"Question: {question}\n"
                 f"PICO-lite: {json.dumps(pico_txt)}\n"
+                f"Allowed languages: {', '.join(settings.openalex_language_list())}\n"
                 "Return 3-5 themes."
             ),
         },

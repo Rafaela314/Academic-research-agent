@@ -61,7 +61,7 @@ def test_retrieve_multi_theme_merge(tmp_path) -> None:
         )
         assert run.id is not None
 
-        def fake_search(query, *, mailto, limit=8):
+        def fake_search(query, *, mailto, limit=8, languages=None):
             return [
                 Publication(
                     doi=f"10.x/{query[:8]}",
