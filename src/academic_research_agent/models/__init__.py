@@ -9,6 +9,7 @@ from academic_research_agent.models.enums import (
 from academic_research_agent.models.eval import EvalGoldItem, EvalRun, EvalRunResult
 from academic_research_agent.models.publication import Publication
 from academic_research_agent.models.run import (
+    PicoLite,
     ResearchRun,
     RunEvent,
     RunPublication,
@@ -27,6 +28,7 @@ __all__ = [
     "EvalGoldItem",
     "EvalRun",
     "EvalRunResult",
+    "PicoLite",
     "Publication",
     "ResearchRun",
     "RunEvent",

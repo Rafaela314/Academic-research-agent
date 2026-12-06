@@ -14,6 +14,16 @@ from academic_research_agent.models.enums import (
 from academic_research_agent.models.publication import utc_now
 
 
+class PicoLite(BaseModel):
+    """Lightweight PICO framing (not a full systematic-review protocol)."""
+
+    population: str | None = None
+    intervention: str | None = None
+    comparator: str | None = None
+    outcomes: list[str] = Field(default_factory=list)
+    exclusions: list[str] = Field(default_factory=list)
+
+
 class ResearchRun(BaseModel):
     id: str | None = None
     research_question: str
@@ -22,6 +32,7 @@ class ResearchRun(BaseModel):
     time_window_start: int | None = None
     time_window_end: int | None = None
     exclusions: list[str] = Field(default_factory=list)
+    pico: PicoLite = Field(default_factory=PicoLite)
     status: RunStatus = RunStatus.PENDING
     stop_reason: str | None = None
     model_name: str | None = None

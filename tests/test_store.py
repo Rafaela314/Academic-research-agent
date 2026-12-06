@@ -71,7 +71,7 @@ def test_full_cycle_round_trip(tmp_path: Path) -> None:
             RunPublication(
                 run_id=run.id,
                 publication_id=pub.id,  # type: ignore[arg-type]
-                screening_status=ScreeningStatus.INCLUDE,
+                screening_status=ScreeningStatus.RELEVANT,
                 screening_reason="On-topic for AI tutors",
                 theme_tags=["AI tutors"],
             )

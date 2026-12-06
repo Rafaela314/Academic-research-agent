@@ -20,8 +20,10 @@ def test_run_adapts_query_and_logs_stop_reason(tmp_path, monkeypatch) -> None:
         if "review" in query:
             return [
                 Publication(
-                    title="Hit after revision",
+                    title="AI tutors for learners review",
+                    abstract="AI tutors help learners practice skills.",
                     doi="10.1000/hit",
+                    authors=["A. Author"],
                     source_api=SourceApi.OPENALEX,
                 )
             ]
@@ -48,11 +50,13 @@ def test_run_adapts_query_and_logs_stop_reason(tmp_path, monkeypatch) -> None:
         max_query_revisions=3,
         openalex_mailto="t@e.com",
         crossref_mailto="t@e.com",
+        llm_enabled=False,
     )
-    output = run("AI tutors", settings=settings)
+    output = run("AI tutors learners", settings=settings)
 
-    assert "stop_reason: retrieved_and_verified" in output
-    assert len(calls) >= 2  # original + at least one revision
+    assert "stop_reason: draft_completed" in output
+    assert "outcome: completed" in output
+    assert len(calls) >= 2
     assert any("review" in c for c in calls)
 
     with SQLiteStore(db_path) as store:
@@ -61,4 +65,4 @@ def test_run_adapts_query_and_logs_stop_reason(tmp_path, monkeypatch) -> None:
         assert any(e.step == "stop" for e in events)
         loaded = store.get_research_run(run_id)
         assert loaded is not None
-        assert loaded.stop_reason == "retrieved_and_verified"
+        assert loaded.stop_reason == "draft_completed"

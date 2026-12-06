@@ -14,6 +14,7 @@ from academic_research_agent.models import (
     EvalGoldItem,
     EvalRun,
     EvalRunResult,
+    PicoLite,
     Publication,
     ResearchRun,
     RunEvent,
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS research_runs (
     time_window_start INTEGER,
     time_window_end INTEGER,
     exclusions_json TEXT NOT NULL DEFAULT '[]',
+    pico_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL,
     stop_reason TEXT,
     model_name TEXT,
@@ -178,7 +180,18 @@ class SQLiteStore:
 
     def init_schema(self) -> None:
         self._conn.executescript(SCHEMA_SQL)
+        self._migrate_schema()
         self._conn.commit()
+
+    def _migrate_schema(self) -> None:
+        cols = {
+            row["name"]
+            for row in self._conn.execute("PRAGMA table_info(research_runs)").fetchall()
+        }
+        if "pico_json" not in cols:
+            self._conn.execute(
+                "ALTER TABLE research_runs ADD COLUMN pico_json TEXT NOT NULL DEFAULT '{}'"
+            )
 
     def close(self) -> None:
         self._conn.close()
@@ -198,9 +211,9 @@ class SQLiteStore:
             """
             INSERT INTO research_runs (
                 id, research_question, clarified_question, themes_json,
-                time_window_start, time_window_end, exclusions_json,
+                time_window_start, time_window_end, exclusions_json, pico_json,
                 status, stop_reason, model_name, max_steps, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 research_question=excluded.research_question,
                 clarified_question=excluded.clarified_question,
@@ -208,6 +221,7 @@ class SQLiteStore:
                 time_window_start=excluded.time_window_start,
                 time_window_end=excluded.time_window_end,
                 exclusions_json=excluded.exclusions_json,
+                pico_json=excluded.pico_json,
                 status=excluded.status,
                 stop_reason=excluded.stop_reason,
                 model_name=excluded.model_name,
@@ -221,6 +235,7 @@ class SQLiteStore:
                 data.time_window_start,
                 data.time_window_end,
                 _dumps(data.exclusions),
+                _dumps(data.pico.model_dump()),
                 data.status.value,
                 data.stop_reason,
                 data.model_name,
@@ -237,6 +252,7 @@ class SQLiteStore:
         ).fetchone()
         if row is None:
             return None
+        pico_raw = _loads(row["pico_json"] if "pico_json" in row.keys() else None, {})
         return ResearchRun(
             id=row["id"],
             research_question=row["research_question"],
@@ -245,6 +261,7 @@ class SQLiteStore:
             time_window_start=row["time_window_start"],
             time_window_end=row["time_window_end"],
             exclusions=_loads(row["exclusions_json"], []),
+            pico=PicoLite.model_validate(pico_raw or {}),
             status=row["status"],
             stop_reason=row["stop_reason"],
             model_name=row["model_name"],

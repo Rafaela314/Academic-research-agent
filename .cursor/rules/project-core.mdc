@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Project core
 
-- Stack: local-first Python; Colab-compatible later
+- Stack: local-first Python / CLI for PoC; Google Colab = future work only
 - Layout: `src/academic_research_agent/`, `docs/specs/`, `docs/decisions/`, `evals/`, `data/`
 - PoC sources: OpenAlex (retrieve) + Crossref (verify)
 - SQLite file store; no Docker for PoC
