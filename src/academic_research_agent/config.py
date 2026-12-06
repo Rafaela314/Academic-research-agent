@@ -21,10 +21,13 @@ class Settings(BaseSettings):
     llm_model: str = "qwen3:8b"
     llm_temperature: float = 0.2
     llm_max_input_tokens: int = Field(default=4000, ge=1)
-    llm_max_output_tokens: int = Field(default=800, ge=1)
-    llm_max_calls_per_run: int = Field(default=8, ge=0)
+    llm_max_output_tokens: int = Field(default=1600, ge=1)
+    llm_max_calls_per_run: int = Field(default=12, ge=0)
     llm_max_cost_usd: float = Field(default=0.0, ge=0.0)
     llm_max_retries: int = Field(default=2, ge=0)
+    llm_timeout_seconds: float = Field(default=180.0, ge=30.0)
+    llm_screen_batch_size: int = Field(default=8, ge=1, le=20)
+    llm_max_publications: int = Field(default=20, ge=5, le=50)
     llm_enabled: bool = True
 
     judge_enabled: bool = True

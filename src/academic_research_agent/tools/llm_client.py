@@ -10,9 +10,6 @@ import httpx
 
 from academic_research_agent.config import Settings
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
-from academic_research_agent.tools.http_client import DEFAULT_TIMEOUT
-
-
 class LlmFailure(Exception):
     """LLM stage failed after retries (fail-hard for PoC validation)."""
 
@@ -54,13 +51,14 @@ def chat(
         raise BudgetExhausted("LLM disabled (LLM_ENABLED=false)")
 
     budget.check_can_call()
+    timeout = httpx.Timeout(settings.llm_timeout_seconds, connect=10.0)
 
     owns_client = client is None
     if _is_ollama(settings):
         # Native Ollama API — disable Qwen3 "thinking" so content is returned.
         http = client or httpx.Client(
             base_url="http://127.0.0.1:11434",
-            timeout=DEFAULT_TIMEOUT,
+            timeout=timeout,
         )
         payload: dict[str, Any] = {
             "model": settings.llm_model,
@@ -101,7 +99,7 @@ def chat(
 
     http = client or httpx.Client(
         base_url=settings.llm_base_url.rstrip("/"),
-        timeout=DEFAULT_TIMEOUT,
+        timeout=timeout,
         headers={
             "Authorization": f"Bearer {settings.llm_api_key}",
             "Content-Type": "application/json",

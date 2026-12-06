@@ -59,6 +59,21 @@ def synthesize_evidence_llm(
             }
         )
 
+    # No relevant papers: evidence gap, not an LLM failure.
+    if not payload:
+        theme_map = store.save_theme_map(
+            ThemeMap(
+                run_id=run_id,
+                themes=[],
+                tensions=[],
+                gaps=[f"Broader coverage needed for: {question}"],
+                insufficient_evidence=[
+                    "[INSUFFICIENT EVIDENCE] No publications screened as relevant."
+                ],
+            )
+        )
+        return [], theme_map
+
     messages = [
         {
             "role": "system",

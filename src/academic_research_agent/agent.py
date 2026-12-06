@@ -29,7 +29,7 @@ from academic_research_agent.tools.llm_client import LlmFailure
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "system_react.txt"
 DEFAULT_MIN_RESULTS = 1
-PER_THEME_LIMIT = 8
+PER_THEME_LIMIT = 5
 
 
 def load_system_prompt() -> str:
@@ -143,6 +143,14 @@ def run(question: str, settings: Settings | None = None) -> str:
                     mailto=cfg.openalex_mailto,
                     per_theme_limit=PER_THEME_LIMIT,
                 )
+                if len(retrieval.publications) > cfg.llm_max_publications:
+                    retrieval.publications = retrieval.publications[
+                        : cfg.llm_max_publications
+                    ]
+                    _progress(
+                        f"retrieve capped to {cfg.llm_max_publications} "
+                        "pubs for LLM budget"
+                    )
             else:
                 _progress("retrieve: OpenAlex single-query…")
                 retrieval = retrieve_with_adaptation(

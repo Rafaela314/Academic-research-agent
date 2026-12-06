@@ -26,6 +26,9 @@ and screen/synth/draft use non-LLM heuristics (demo only — not a valid PoC cyc
 - `LLM_MAX_INPUT_TOKENS` / `LLM_MAX_OUTPUT_TOKENS`
 - `LLM_TEMPERATURE`
 - `LLM_MAX_RETRIES` (default 2; transient empty/HTTP errors)
+- `LLM_TIMEOUT_SECONDS` (default 180; local Qwen needs headroom)
+- `LLM_SCREEN_BATCH_SIZE` (default 8; avoids truncated JSON)
+- `LLM_MAX_PUBLICATIONS` (default 20; cap after multi-theme merge)
 - `LLM_MAX_COST_USD` (0 for local; enforced if usage reports cost)
 
 ## Failure policy (fail-hard)
