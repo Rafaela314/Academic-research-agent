@@ -8,7 +8,7 @@ from academic_research_agent.store import SQLiteStore
 def test_log_llm_fallback_persists_event(tmp_path) -> None:
     db = tmp_path / "t.sqlite"
     with SQLiteStore(str(db)) as store:
-        run = store.save_research_run(ResearchRun(question="q"))
+        run = store.save_research_run(ResearchRun(research_question="q"))
         assert run.id is not None
         log_llm_fallback(
             store,
