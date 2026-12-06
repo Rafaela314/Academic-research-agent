@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     llm_max_cost_usd: float = Field(default=0.0, ge=0.0)
     llm_enabled: bool = True
 
+    judge_enabled: bool = True
+    judge_model: str = "llama3.2:3b"
+    judge_max_output_tokens: int = Field(default=250, ge=50)
+
     openalex_mailto: str = "you@example.com"
     crossref_mailto: str = "you@example.com"
 

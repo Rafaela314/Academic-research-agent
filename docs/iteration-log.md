@@ -8,13 +8,13 @@ Fill one row per cycle. Do not invent papers or metrics.
 
 ## Cycle summary table
 
-| Cycle | Date | Run ID | Stop reason | Pubs | Relevant | Needs review | LLM calls | Tokens in/out | Gold n | Precision | Recall | F1 | Dup rate | Crossref verified/attempted | What changed this cycle | Observation / next lever |
-|---:|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Baseline run (no change) |  |
-| 2 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| 3 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| 4 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| 5 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| Cycle | Date | Run ID | Stop reason | Pubs | Relevant | Needs review | LLM calls | Tokens in/out | Gold n | Precision | Recall | F1 | Dup rate | Crossref verified/attempted | Judge mean (llama3.2:3b) | What changed this cycle | Observation / next lever |
+|---:|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---:|---|---|
+| 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Baseline run (no change) |  |
+| 2 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| 3 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| 4 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| 5 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 
 ## How to fill each cycle
 
@@ -25,7 +25,10 @@ Fill one row per cycle. Do not invent papers or metrics.
 4. Run:
    `python -m evals.run_eval`
 5. Copy precision / recall / f1 / duplicate_rate from the printed metrics.
-6. Change **one** lever only; write it under “What changed this cycle”.
+6. Optional judge ($0, distinct model):
+   `python -m evals.llm_judge --run-id <RUN_ID>`
+   Copy `judge_mean` (and criteria if needed).
+7. Change **one** lever only; write it under “What changed this cycle”.
 
 ## Optional qualitative checklist (per cycle)
 
