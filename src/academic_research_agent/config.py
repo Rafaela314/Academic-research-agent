@@ -15,8 +15,16 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    llm_api_key: str = ""
-    llm_model: str = ""
+    llm_provider: str = "openai_compatible"
+    llm_base_url: str = "http://localhost:11434/v1"
+    llm_api_key: str = "ollama"
+    llm_model: str = "qwen3:8b"
+    llm_temperature: float = 0.2
+    llm_max_input_tokens: int = Field(default=4000, ge=1)
+    llm_max_output_tokens: int = Field(default=800, ge=1)
+    llm_max_calls_per_run: int = Field(default=8, ge=0)
+    llm_max_cost_usd: float = Field(default=0.0, ge=0.0)
+    llm_enabled: bool = True
 
     openalex_mailto: str = "you@example.com"
     crossref_mailto: str = "you@example.com"
