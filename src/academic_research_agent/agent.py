@@ -81,6 +81,10 @@ def run(question: str, settings: Settings | None = None) -> str:
         assert research_run.id is not None
         run_id = research_run.id
 
+        def _progress(msg: str) -> None:
+            print(f"[run {run_id[:8]}] {msg}", flush=True)
+
+        _progress(f"started — question={q!r}")
         prompt_log_dir = Path("data/processed/prompts") / run_id
         budget = LlmBudget(
             max_calls=cfg.llm_max_calls_per_run,
@@ -90,6 +94,7 @@ def run(question: str, settings: Settings | None = None) -> str:
             prompt_log_dir=prompt_log_dir,
         )
 
+        _progress("retrieve: OpenAlex search…")
         retrieval = retrieve_with_adaptation(
             store=store,
             run_id=run_id,
@@ -100,14 +105,21 @@ def run(question: str, settings: Settings | None = None) -> str:
         )
         identified = len(retrieval.publications)
         after_dedupe = len({(p.doi or p.title.lower()) for p in retrieval.publications})
+        _progress(
+            f"retrieve done — pubs={identified}, "
+            f"query_revisions={retrieval.revisions_used}"
+        )
 
+        _progress("verify: Crossref…")
         verifications = verify_publications(
             store=store,
             publications=retrieval.publications,
             mailto=cfg.crossref_mailto,
         )
+        _progress(f"verify done — events={len(verifications)}")
 
         if cfg.llm_enabled:
+            _progress("screen: LLM… (can take a few minutes)")
             screening = screen_publications_llm(
                 store=store,
                 run_id=run_id,
@@ -117,6 +129,8 @@ def run(question: str, settings: Settings | None = None) -> str:
                 budget=budget,
                 pico=research_run.pico,
             )
+            _progress(f"screen done — rows={len(screening)}")
+            _progress("synthesize: LLM…")
             claims, theme_map = synthesize_evidence_llm(
                 store=store,
                 run_id=run_id,
@@ -126,7 +140,9 @@ def run(question: str, settings: Settings | None = None) -> str:
                 settings=cfg,
                 budget=budget,
             )
+            _progress(f"synthesize done — claims={len(claims)}")
         else:
+            _progress("screen: heuristic…")
             screening = screen_publications(
                 store=store,
                 run_id=run_id,
@@ -156,6 +172,10 @@ def run(question: str, settings: Settings | None = None) -> str:
         llm_budget_hit = (
             cfg.llm_enabled and budget.calls >= cfg.llm_max_calls_per_run
         )
+        _progress(
+            f"prisma — relevant={relevant_count}, "
+            f"needs_review={needs_review_count}, irrelevant={counts['irrelevant']}"
+        )
 
         _, _, outcome = _decide_termination(
             has_publications=bool(retrieval.publications),
@@ -170,6 +190,7 @@ def run(question: str, settings: Settings | None = None) -> str:
         draft = None
         if retrieval.publications:
             if cfg.llm_enabled:
+                _progress("draft: LLM… (often the slowest step)")
                 draft = build_draft_llm(
                     store=store,
                     run_id=run_id,
@@ -194,6 +215,14 @@ def run(question: str, settings: Settings | None = None) -> str:
                     stop_outcome=outcome,
                     pico=research_run.pico,
                     prisma_counts=counts,
+                )
+                _progress(
+                    "draft done"
+                    + (
+                        f" — path={draft.markdown_path}"
+                        if draft and draft.markdown_path
+                        else ""
+                    )
                 )
 
         llm_budget_hit = (
@@ -228,6 +257,11 @@ def run(question: str, settings: Settings | None = None) -> str:
         store.save_research_run(research_run)
 
         if cfg.llm_enabled:
+            if budget.calls == 0:
+                _progress(
+                    "WARNING: LLM enabled but 0 calls succeeded — "
+                    "stages used heuristic fallback (see llm_fallback_* events)"
+                )
             store.save_run_event(
                 RunEvent(
                     run_id=run_id,
@@ -240,6 +274,7 @@ def run(question: str, settings: Settings | None = None) -> str:
                         "output_tokens": budget.output_tokens,
                         "cost_usd": budget.cost_usd,
                         "events": budget.events,
+                        "llm_used": budget.calls > 0,
                     },
                 )
             )

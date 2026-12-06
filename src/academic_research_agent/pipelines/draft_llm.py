@@ -11,6 +11,7 @@ from academic_research_agent.config import Settings
 from academic_research_agent.models import Claim, Draft, PicoLite, Publication, ThemeMap
 from academic_research_agent.pipelines.draft import _ref_line, build_draft
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
+from academic_research_agent.pipelines.llm_fallback import log_llm_fallback
 from academic_research_agent.store import SQLiteStore
 from academic_research_agent.tools.llm_client import chat
 
@@ -83,7 +84,14 @@ def build_draft_llm(
                 sections={"raw_markdown": markdown},
             )
         )
-    except (BudgetExhausted, ValueError, OSError, httpx.HTTPError):
+    except (
+        BudgetExhausted,
+        ValueError,
+        OSError,
+        httpx.HTTPError,
+        httpx.RequestError,
+    ) as exc:
+        log_llm_fallback(store, run_id=run_id, stage="draft", exc=exc)
         return build_draft(
             store=store,
             run_id=run_id,

@@ -16,6 +16,7 @@ from academic_research_agent.models import (
     ScreeningStatus,
 )
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
+from academic_research_agent.pipelines.llm_fallback import log_llm_fallback
 from academic_research_agent.pipelines.screen import screen_publications
 from academic_research_agent.store import SQLiteStore
 from academic_research_agent.tools.llm_client import chat
@@ -107,7 +108,15 @@ def screen_publications_llm(
                 )
             )
         return results
-    except (BudgetExhausted, ValueError, json.JSONDecodeError, OSError, httpx.HTTPError):
+    except (
+        BudgetExhausted,
+        ValueError,
+        json.JSONDecodeError,
+        OSError,
+        httpx.HTTPError,
+        httpx.RequestError,
+    ) as exc:
+        log_llm_fallback(store, run_id=run_id, stage="screen", exc=exc)
         return screen_publications(
             store=store,
             run_id=run_id,

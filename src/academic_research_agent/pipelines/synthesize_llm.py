@@ -16,6 +16,7 @@ from academic_research_agent.models import (
     ThemeMap,
 )
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
+from academic_research_agent.pipelines.llm_fallback import log_llm_fallback
 from academic_research_agent.pipelines.synthesize import synthesize_evidence
 from academic_research_agent.store import SQLiteStore
 from academic_research_agent.tools.llm_client import chat
@@ -114,7 +115,15 @@ def synthesize_evidence_llm(
         if not claims and not theme_map.themes:
             raise ValueError("empty LLM synthesis")
         return claims, theme_map
-    except (BudgetExhausted, ValueError, json.JSONDecodeError, OSError, httpx.HTTPError):
+    except (
+        BudgetExhausted,
+        ValueError,
+        json.JSONDecodeError,
+        OSError,
+        httpx.HTTPError,
+        httpx.RequestError,
+    ) as exc:
+        log_llm_fallback(store, run_id=run_id, stage="synthesize", exc=exc)
         return synthesize_evidence(
             store=store,
             run_id=run_id,
