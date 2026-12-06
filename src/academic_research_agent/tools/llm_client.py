@@ -72,6 +72,8 @@ def chat(
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=0.0,
+                messages=messages,
+                response=content,
             )
             return content
         finally:
@@ -117,6 +119,8 @@ def chat(
             input_tokens=prompt_tokens,
             output_tokens=completion_tokens,
             cost_usd=0.0,
+            messages=messages,
+            response=content,
         )
         return content
     finally:

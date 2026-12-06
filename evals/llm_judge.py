@@ -83,6 +83,7 @@ def judge_draft(markdown: str, *, settings: Settings) -> dict:
         max_input_tokens=settings.llm_max_input_tokens,
         max_output_tokens=settings.judge_max_output_tokens,
         max_cost_usd=0.0,
+        prompt_log_dir=Path("data/processed/prompts") / "judge",
     )
     body = markdown[:6000]
     messages = [

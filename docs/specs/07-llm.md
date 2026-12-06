@@ -29,7 +29,14 @@ On budget exhaustion: `status=partial`, `stop_reason=llm_budget_exhausted`,
 fallback to heuristic screen/draft so the run still produces artifacts.
 
 ## Logging
-Each LLM call logs to `run_events`: model, tokens in/out, estimated cost, stage.
+Each LLM call logs to `run_events`: model, tokens in/out, estimated cost, stage,
+and the exact `messages` + `response` (inside the `llm_usage` payload events).
+
+For easy audit, the same payload is written per call under:
+
+`data/processed/prompts/<run_id>/<NN>_<stage>.json`
+
+OpenAlex query text remains in `search_queries` / retrieve `run_events`.
 
 ## Non-goals
 - Google Colab

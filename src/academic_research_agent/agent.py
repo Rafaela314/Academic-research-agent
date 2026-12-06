@@ -81,11 +81,13 @@ def run(question: str, settings: Settings | None = None) -> str:
         assert research_run.id is not None
         run_id = research_run.id
 
+        prompt_log_dir = Path("data/processed/prompts") / run_id
         budget = LlmBudget(
             max_calls=cfg.llm_max_calls_per_run,
             max_input_tokens=cfg.llm_max_input_tokens,
             max_output_tokens=cfg.llm_max_output_tokens,
             max_cost_usd=cfg.llm_max_cost_usd,
+            prompt_log_dir=prompt_log_dir,
         )
 
         retrieval = retrieve_with_adaptation(
@@ -274,6 +276,7 @@ def run(question: str, settings: Settings | None = None) -> str:
             f"llm_calls: {budget.calls}\n"
             f"llm_tokens_in: {budget.input_tokens}\n"
             f"llm_tokens_out: {budget.output_tokens}\n"
+            f"prompt_logs: {prompt_log_dir}\n"
             f"draft: {draft.markdown_path if draft else 'none'}\n"
             f"stack: OpenAlex + Crossref + {cfg.llm_model if cfg.llm_enabled else 'no-llm'}"
         )
