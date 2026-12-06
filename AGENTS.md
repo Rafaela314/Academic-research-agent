@@ -26,7 +26,8 @@ See `docs/decisions/001-poc-scope.md` for deferred sources and future work.
 - Do not use Docker just for SQLite
 
 ## Runtime
-- Local Python first; Colab-compatible later
+- Local Python / CLI for PoC
+- Google Colab is **future work only** (not required for PoC)
 - Secrets via environment variables only
 - **Language:** English only in all repo files and agent artifacts
 

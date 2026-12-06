@@ -7,7 +7,7 @@
 Initial plan used OpenAlex + ERIC + Europe PMC + Crossref. Feedback: start small.
 
 ## Decision (PoC / v1)
-- **Stack:** OpenAlex + Crossref
+- **Stack:** OpenAlex + Crossref + real LLM (default: local Qwen3-8B via Ollama)
 - **Retrieval:** OpenAlex (initial retrieval scope)
 - **Verification:** Crossref (required)
 - **Storage:** SQLite as a local file (no Docker)
@@ -19,7 +19,8 @@ Initial plan used OpenAlex + ERIC + Europe PMC + Crossref. Feedback: start small
   (recall, precision, duplicate rate, Crossref verification count)
   stored in `eval_gold_items` / `eval_run_results`
 - **Out of PoC:** self-evaluation, LLM-as-a-judge, automatic prompt rewriting,
-  rich evidence extraction (intervention type, reading outcomes, field-level validation)
+  rich evidence extraction (intervention type, reading outcomes, field-level validation),
+  **Google Colab** (not required for PoC; local CLI only)
 
 ## Termination rules (B.2)
 
@@ -50,4 +51,7 @@ Reaching a limit does **not** mean sufficient scientific evidence was obtained.
 | Prompt rewriting | Auto-improve system/user prompts from run feedback |
 | Docker | Optional later; not required for SQLite file DB |
 | Empirical IMRaD mode | Only with real data |
-| Colab notebook entrypoint | After local CLI works |
+| Google Colab notebook entrypoint | **Future work only** — not part of PoC scope or grading path; local Python/CLI is sufficient |
+| Production LLM serving (vLLM/TGI/etc.) | Replace Ollama; keep HTTP client. See `002-llm-serving.md` |
+| In-process transformers/torch backend | Optional research path only; not default PoC/prod |
+| Hugging Face smolagents / ToolCallingAgent | Deferred; PoC uses custom stage-based ReAct orchestrator. See `003-orchestration.md` |

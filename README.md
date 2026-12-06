@@ -8,8 +8,9 @@ Local-first Python proof of concept: broad research question → narrative revie
 - **SQLite** — local file store (no Docker)
 - **ReAct** loop with limits, retries, human review, fixed prompt, clear stop criteria
 - Query adaptation when results are poor; stop reason logged
+- **Runtime:** local Python/CLI (Google Colab is future work, not required)
 
-Other sources (e.g. ERIC, Europe PMC), self-evaluation, and prompt rewriting are future work.
+Other sources (e.g. ERIC, Europe PMC), self-evaluation, prompt rewriting, and Colab are future work.
 See `docs/decisions/001-poc-scope.md`.
 
 ## Setup

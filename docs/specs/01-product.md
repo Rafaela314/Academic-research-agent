@@ -32,4 +32,4 @@ Student/researcher needing a structured literature synthesis draft.
 - No fabricated citations
 
 ## Future (not PoC)
-ERIC, Europe PMC, self-evaluation, prompt rewriting, Colab UX, empirical mode
+ERIC, Europe PMC, self-evaluation, prompt rewriting, Google Colab (not required for PoC), empirical mode
