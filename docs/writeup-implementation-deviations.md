@@ -39,9 +39,10 @@ model runtime concerns (quantisation, device placement, serving). The client
 remains compatible with OpenAI-style chat APIs so a production inference stack
 (e.g. vLLM) can replace Ollama later without redesigning the pipeline.
 Qwen3-4B is not implemented as a second model fallback; when the LLM budget is
-exhausted or a call fails, the PoC falls back to deterministic heuristics /
-templates so runs still produce inspectable artefacts—an operational fallback
-aligned with partial-completion semantics, not a second foundation model.
+exhausted or a call fails after retries, the run stops with `llm_failure` /
+`llm_budget_exhausted` (fail-hard). There is no keyword-heuristic substitute
+for plan/screen/synthesize/draft—partial artefacts already logged remain
+inspectable, but the cycle is not marked as a successful LLM completion.
 
 **Libraries.** The PoC uses `httpx` for scholarly and LLM HTTP access,
 `pydantic` for structured validation, and `sqlite3` for research-state

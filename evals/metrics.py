@@ -45,3 +45,14 @@ def duplicate_rate(*, total: int, unique: int) -> float:
     if total <= 0:
         return 0.0
     return max(total - unique, 0) / total
+
+
+def retrieval_hit_rate(
+    *,
+    gold_relevant: set[str],
+    retrieved: set[str],
+) -> float:
+    """Share of gold-relevant keys present in the retrieved set."""
+    if not gold_relevant:
+        return 0.0
+    return len(gold_relevant & retrieved) / len(gold_relevant)

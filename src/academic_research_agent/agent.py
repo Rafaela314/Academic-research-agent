@@ -7,7 +7,6 @@ from pathlib import Path
 from academic_research_agent.config import Settings, get_settings
 from academic_research_agent.models import RunEvent, RunStatus
 from academic_research_agent.pipelines.clarify import clarify_question
-from academic_research_agent.pipelines.draft import build_draft
 from academic_research_agent.pipelines.draft_llm import build_draft_llm
 from academic_research_agent.pipelines.llm_budget import BudgetExhausted, LlmBudget
 from academic_research_agent.pipelines.prisma_counts import (
@@ -21,20 +20,14 @@ from academic_research_agent.pipelines.iteration_log import (
     theme_coverage_report,
 )
 from academic_research_agent.pipelines.query_plan_llm import build_query_plan_llm
-from academic_research_agent.pipelines.retrieve import (
-    retrieve_multi_theme,
-    retrieve_with_adaptation,
-)
-from academic_research_agent.pipelines.screen import screen_publications
+from academic_research_agent.pipelines.retrieve import retrieve_multi_theme
 from academic_research_agent.pipelines.screen_llm import screen_publications_llm
-from academic_research_agent.pipelines.synthesize import synthesize_evidence
 from academic_research_agent.pipelines.synthesize_llm import synthesize_evidence_llm
 from academic_research_agent.pipelines.verify import verify_publications
 from academic_research_agent.store import SQLiteStore
 from academic_research_agent.tools.llm_client import LlmFailure
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "system_react.txt"
-DEFAULT_MIN_RESULTS = 1
 PER_THEME_LIMIT = 5
 
 
@@ -82,11 +75,16 @@ def _decide_termination(
 
 
 def run(question: str, settings: Settings | None = None) -> str:
-    """Run clarify → plan → retrieve → screen → synthesize → draft."""
+    """Run clarify → plan → retrieve → screen → synthesize → draft (LLM required)."""
     cfg = settings or get_settings()
     q = question.strip()
     if not q:
         return "error: empty research question"
+    if not cfg.llm_enabled:
+        return (
+            "error: LLM_ENABLED=false is not supported — "
+            "this PoC is LLM-only (plan/screen/synthesize/draft)"
+        )
 
     _ = load_system_prompt()
     store = SQLiteStore(cfg.sqlite_path)
@@ -94,7 +92,7 @@ def run(question: str, settings: Settings | None = None) -> str:
         research_run = clarify_question(q)
         research_run.status = RunStatus.RUNNING
         research_run.max_steps = cfg.max_steps
-        research_run.model_name = cfg.llm_model if cfg.llm_enabled else None
+        research_run.model_name = cfg.llm_model
         research_run = store.save_research_run(research_run)
         assert research_run.id is not None
         run_id = research_run.id
@@ -125,49 +123,37 @@ def run(question: str, settings: Settings | None = None) -> str:
         llm_error_msg = ""
 
         try:
-            if cfg.llm_enabled:
-                _progress("query_plan: LLM multi-theme plan…")
-                themes = build_query_plan_llm(
-                    store=store,
-                    run_id=run_id,
-                    question=q,
-                    settings=cfg,
-                    budget=budget,
-                    pico=research_run.pico,
-                )
-                research_run.themes = [t.name for t in themes]
-                store.save_research_run(research_run)
+            _progress("query_plan: LLM multi-theme plan…")
+            themes = build_query_plan_llm(
+                store=store,
+                run_id=run_id,
+                question=q,
+                settings=cfg,
+                budget=budget,
+                pico=research_run.pico,
+            )
+            research_run.themes = [t.name for t in themes]
+            store.save_research_run(research_run)
+            _progress(
+                "query_plan done — "
+                + ", ".join(f"{t.name!r}" for t in themes)
+            )
+            _progress("retrieve: OpenAlex multi-theme…")
+            retrieval = retrieve_multi_theme(
+                store=store,
+                run_id=run_id,
+                themes=themes,
+                mailto=cfg.openalex_mailto,
+                per_theme_limit=PER_THEME_LIMIT,
+                languages=cfg.openalex_language_list(),
+            )
+            if len(retrieval.publications) > cfg.llm_max_publications:
+                retrieval.publications = retrieval.publications[
+                    : cfg.llm_max_publications
+                ]
                 _progress(
-                    "query_plan done — "
-                    + ", ".join(f"{t.name!r}" for t in themes)
-                )
-                _progress("retrieve: OpenAlex multi-theme…")
-                retrieval = retrieve_multi_theme(
-                    store=store,
-                    run_id=run_id,
-                    themes=themes,
-                    mailto=cfg.openalex_mailto,
-                    per_theme_limit=PER_THEME_LIMIT,
-                    languages=cfg.openalex_language_list(),
-                )
-                if len(retrieval.publications) > cfg.llm_max_publications:
-                    retrieval.publications = retrieval.publications[
-                        : cfg.llm_max_publications
-                    ]
-                    _progress(
-                        f"retrieve capped to {cfg.llm_max_publications} "
-                        "pubs for LLM budget"
-                    )
-            else:
-                _progress("retrieve: OpenAlex single-query…")
-                retrieval = retrieve_with_adaptation(
-                    store=store,
-                    run_id=run_id,
-                    question=q,
-                    mailto=cfg.openalex_mailto,
-                    max_query_revisions=cfg.max_query_revisions,
-                    min_results=DEFAULT_MIN_RESULTS,
-                    languages=cfg.openalex_language_list(),
+                    f"retrieve capped to {cfg.llm_max_publications} "
+                    "pubs for LLM budget"
                 )
 
             identified = len(retrieval.publications)
@@ -185,45 +171,28 @@ def run(question: str, settings: Settings | None = None) -> str:
             )
             _progress(f"verify done — events={len(verifications)}")
 
-            if cfg.llm_enabled:
-                _progress("screen: LLM… (can take a few minutes)")
-                screening = screen_publications_llm(
-                    store=store,
-                    run_id=run_id,
-                    question=q,
-                    publications=retrieval.publications,
-                    settings=cfg,
-                    budget=budget,
-                    pico=research_run.pico,
-                )
-                _progress(f"screen done — rows={len(screening)}")
-                _progress("synthesize: LLM…")
-                claims, theme_map = synthesize_evidence_llm(
-                    store=store,
-                    run_id=run_id,
-                    question=q,
-                    publications=retrieval.publications,
-                    screening=screening,
-                    settings=cfg,
-                    budget=budget,
-                )
-                _progress(f"synthesize done — claims={len(claims)}")
-            else:
-                _progress("screen: heuristic…")
-                screening = screen_publications(
-                    store=store,
-                    run_id=run_id,
-                    question=q,
-                    publications=retrieval.publications,
-                    pico=research_run.pico,
-                )
-                claims, theme_map = synthesize_evidence(
-                    store=store,
-                    run_id=run_id,
-                    question=q,
-                    publications=retrieval.publications,
-                    screening=screening,
-                )
+            _progress("screen: LLM… (can take a few minutes)")
+            screening = screen_publications_llm(
+                store=store,
+                run_id=run_id,
+                question=q,
+                publications=retrieval.publications,
+                settings=cfg,
+                budget=budget,
+                pico=research_run.pico,
+            )
+            _progress(f"screen done — rows={len(screening)}")
+            _progress("synthesize: LLM…")
+            claims, theme_map = synthesize_evidence_llm(
+                store=store,
+                run_id=run_id,
+                question=q,
+                publications=retrieval.publications,
+                screening=screening,
+                settings=cfg,
+                budget=budget,
+            )
+            _progress(f"synthesize done — claims={len(claims)}")
 
             counts = compute_prisma_counts(
                 identified=identified,
@@ -252,33 +221,20 @@ def run(question: str, settings: Settings | None = None) -> str:
             )
 
             if retrieval.publications and theme_map is not None:
-                if cfg.llm_enabled:
-                    _progress("draft: LLM… (often the slowest step)")
-                    draft = build_draft_llm(
-                        store=store,
-                        run_id=run_id,
-                        question=q,
-                        publications=retrieval.publications,
-                        claims=claims,
-                        theme_map=theme_map,
-                        stop_outcome=outcome,
-                        settings=cfg,
-                        budget=budget,
-                        pico=research_run.pico,
-                        prisma_counts=counts,
-                    )
-                else:
-                    draft = build_draft(
-                        store=store,
-                        run_id=run_id,
-                        question=q,
-                        publications=retrieval.publications,
-                        claims=claims,
-                        theme_map=theme_map,
-                        stop_outcome=outcome,
-                        pico=research_run.pico,
-                        prisma_counts=counts,
-                    )
+                _progress("draft: LLM… (often the slowest step)")
+                draft = build_draft_llm(
+                    store=store,
+                    run_id=run_id,
+                    question=q,
+                    publications=retrieval.publications,
+                    claims=claims,
+                    theme_map=theme_map,
+                    stop_outcome=outcome,
+                    settings=cfg,
+                    budget=budget,
+                    pico=research_run.pico,
+                    prisma_counts=counts,
+                )
                 _progress(
                     "draft done"
                     + (
@@ -320,9 +276,7 @@ def run(question: str, settings: Settings | None = None) -> str:
                     "crossref_unverified": 0,
                 }
 
-        llm_budget_hit = (
-            cfg.llm_enabled and budget.calls >= cfg.llm_max_calls_per_run
-        )
+        llm_budget_hit = budget.calls >= cfg.llm_max_calls_per_run
         status, stop_reason, outcome = _decide_termination(
             has_publications=bool(retrieval and retrieval.publications),
             revisions_used=retrieval.revisions_used if retrieval else 0,
@@ -350,25 +304,24 @@ def run(question: str, settings: Settings | None = None) -> str:
         research_run.stop_reason = stop_reason
         store.save_research_run(research_run)
 
-        if cfg.llm_enabled:
-            store.save_run_event(
-                RunEvent(
-                    run_id=run_id,
-                    step="llm_usage",
-                    message=f"calls={budget.calls}",
-                    payload={
-                        "model": cfg.llm_model,
-                        "calls": budget.calls,
-                        "input_tokens": budget.input_tokens,
-                        "output_tokens": budget.output_tokens,
-                        "cost_usd": budget.cost_usd,
-                        "events": budget.events,
-                        "llm_used": budget.calls > 0,
-                        "llm_failure": llm_failed,
-                        "llm_error": llm_error_msg or None,
-                    },
-                )
+        store.save_run_event(
+            RunEvent(
+                run_id=run_id,
+                step="llm_usage",
+                message=f"calls={budget.calls}",
+                payload={
+                    "model": cfg.llm_model,
+                    "calls": budget.calls,
+                    "input_tokens": budget.input_tokens,
+                    "output_tokens": budget.output_tokens,
+                    "cost_usd": budget.cost_usd,
+                    "events": budget.events,
+                    "llm_used": budget.calls > 0,
+                    "llm_failure": llm_failed,
+                    "llm_error": llm_error_msg or None,
+                },
             )
+        )
 
         theme_queries = retrieval.theme_queries if retrieval else []
         rel_by_theme = (
@@ -466,7 +419,7 @@ def run(question: str, settings: Settings | None = None) -> str:
             f"refs: {refs_path or 'none'}\n"
             f"iteration_log: {log_path} (cycle {cycle_n})\n"
             f"llm_error: {llm_error_msg or 'none'}\n"
-            f"stack: OpenAlex + Crossref + {cfg.llm_model if cfg.llm_enabled else 'no-llm'}"
+            f"stack: OpenAlex + Crossref + {cfg.llm_model}"
         )
     finally:
         store.close()

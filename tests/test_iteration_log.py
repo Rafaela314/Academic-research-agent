@@ -12,6 +12,7 @@ from academic_research_agent.pipelines.iteration_log import (
     theme_coverage_report,
     update_cycle_eval_metrics,
     update_cycle_judge_mean,
+    update_cycle_retrieval_hit_rate,
 )
 
 
@@ -99,6 +100,36 @@ def test_update_cycle_eval_and_judge(tmp_path) -> None:
     text = log.read_text(encoding="utf-8")
     assert "| 20 | 0.57 | 1.00 | 0.73 | 0.00 |" in text
     assert "| 4.50 |" in text or "4.50" in text
+
+
+def test_update_cycle_retrieval_hit_rate(tmp_path) -> None:
+    log = tmp_path / "iteration-log.md"
+    log.write_text(
+        "| Cycle | Date | Run ID | Stop reason | Pubs | Relevant | Needs review | "
+        "LLM calls | Tokens in/out | Gold n | Precision | Recall | F1 | Dup rate | "
+        "Crossref verified/attempted | Judge mean (llama3.2:3b) | "
+        "What changed this cycle | Observation / next lever |\n"
+        "|---:|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---:|---|---|\n"
+        "| 3 | 2026-12-06 | 222e897b | draft_completed | 14 | 2 | 7 | 5 | 1/1 |  |  |  |  |  | 13/14 |  | rubric |  |\n"
+        "\n## Auto-recorded runs\n\n"
+        "### Cycle 3 — `222e897b-b7cc-4ee0-9117-c7c7f25ca861` (2026-12-06)\n\n"
+        "- Question: q\n"
+        "- Draft: `data/processed/x.md`\n",
+        encoding="utf-8",
+    )
+    c = update_cycle_retrieval_hit_rate(
+        hit_rate=0.2727,
+        retrieved=3,
+        gold_relevant=11,
+        overlap_n=3,
+        mode="run_overlap",
+        run_id="222e897b",
+        log_path=log,
+    )
+    assert c == 3
+    text = log.read_text(encoding="utf-8")
+    assert "retrieval hit-rate=0.27" in text
+    assert "run_overlap" in text
 
 
 def test_export_reference_lists(tmp_path) -> None:

@@ -18,8 +18,8 @@ synthesis, and drafting. Academic APIs stay non-LLM.
 | draft | 1 |
 
 OpenAlex HTTP search and Crossref verify never call the LLM.
-When `LLM_ENABLED=false`, retrieval falls back to a single heuristic query
-and screen/synth/draft use non-LLM heuristics (demo only — not a valid PoC cycle).
+`LLM_ENABLED=false` is rejected at run start — the PoC is LLM-only for
+plan / screen / synthesize / draft (no keyword-heuristic substitute).
 
 ## Budget controls (env)
 - `LLM_MAX_CALLS_PER_RUN`
@@ -33,7 +33,7 @@ and screen/synth/draft use non-LLM heuristics (demo only — not a valid PoC cyc
 
 ## Failure policy (fail-hard)
 - Retry transient LLM errors up to `LLM_MAX_RETRIES`, then **fail hard**.
-- No heuristic screen/synth/draft when `LLM_ENABLED=true`.
+- No keyword-heuristic screen/synth/draft path.
 - On exhaustion: `stop_reason=llm_failure` (`failed` if no pubs yet, else `partial`).
 - On budget exhaustion: `status=partial`, `stop_reason=llm_budget_exhausted`.
 - Valid PoC cycles require `llm_calls > 0` and no `llm_failure`.

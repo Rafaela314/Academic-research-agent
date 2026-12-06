@@ -1,6 +1,6 @@
 {
   "eval_question": "Can video games improve reading skills in children with dyslexia?",
-  "notes": "Gold labels aligned to the PoC research question (dyslexia + games + reading). Seeded from OpenAlex/Crossref-backed run 54cb6920; human-relevant flags are independent of the agent screen. Expand toward ~20 with real papers only — do not invent DOIs/titles.",
+  "notes": "Gold labels aligned to the PoC research question (dyslexia + games + reading). Seeded from OpenAlex/Crossref-backed runs; human-relevant flags are independent of the agent screen. Classroom/off-scope item labelled irrelevant. Prefer filling abstracts for dual-annotator consensus. Do not invent DOIs/titles.",
   "items": [
     {
       "doi": "10.3724/sp.j.1042.2021.01000",
@@ -39,7 +39,7 @@
       "title": "REVERSE-ENGINEERING STORIES IN THE LITERATURE CLASSROOM: LINKING VIDEO GAMES AND TRADITIONAL NARRATIVES TO FOSTER CRITICAL READING SKILLS",
       "abstract": null,
       "publication_year": 2022,
-      "relevant": true,
+      "relevant": false,
       "theme_tags": ["classroom", "critical reading", "off-scope-dyslexia"]
     },
     {

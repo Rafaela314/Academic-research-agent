@@ -130,17 +130,15 @@ def _reason_from_item(item: dict, status: ScreeningStatus) -> str:
     return base or f"llm_screen:{status.value}"
 
 
-def _screen_batch(
+def predict_screening_batch(
     *,
-    store: SQLiteStore,
-    run_id: str,
     question: str,
     pubs: list[Publication],
     settings: Settings,
     budget: LlmBudget,
-    pico: PicoLite | None,
-    now: datetime,
-) -> list[RunPublication]:
+    pico: PicoLite | None = None,
+) -> dict[str, tuple[ScreeningStatus, str]]:
+    """LLM-screen a batch; return publication_id → (status, reason). No DB writes."""
     catalog = [
         {
             "publication_id": p.id,
@@ -148,7 +146,10 @@ def _screen_batch(
             "abstract": (p.abstract or "")[:250],
         }
         for p in pubs
+        if p.id
     ]
+    if not catalog:
+        return {}
     pico_txt = pico.model_dump() if pico else {}
     messages = [
         {"role": "system", "content": SCREEN_SYSTEM},
@@ -166,15 +167,16 @@ def _screen_batch(
     )
     items = _extract_json_array(raw)
     by_id = {i.get("publication_id"): i for i in items if isinstance(i, dict)}
-    parsed = sum(1 for p in pubs if p.id in by_id)
+    parsed = sum(1 for row in catalog if row["publication_id"] in by_id)
     if parsed == 0:
         raise ValueError(
             "screen returned no parseable decisions "
-            f"(batch_size={len(pubs)}, response_chars={len(raw)})"
+            f"(batch_size={len(catalog)}, response_chars={len(raw)})"
         )
-    results: list[RunPublication] = []
-    for pub in pubs:
-        item = by_id.get(pub.id) or {}
+    out: dict[str, tuple[ScreeningStatus, str]] = {}
+    for row in catalog:
+        pid = str(row["publication_id"])
+        item = by_id.get(pid) or by_id.get(row["publication_id"]) or {}
         criteria = item.get("criteria") if isinstance(item.get("criteria"), dict) else {}
         status = status_from_criteria(criteria)
         if status is None:
@@ -184,18 +186,44 @@ def _screen_batch(
             reason = "llm_screen_unparsed"
         else:
             reason = _reason_from_item(item, status)
-        results.append(
-            store.save_run_publication(
-                RunPublication(
-                    run_id=run_id,
-                    publication_id=pub.id,  # type: ignore[arg-type]
-                    screening_status=status,
-                    screening_reason=reason,
-                    screened_at=now,
-                )
+        out[pid] = (status, reason)
+    return out
+
+
+def predict_screening(
+    *,
+    question: str,
+    publications: list[Publication],
+    settings: Settings,
+    budget: LlmBudget,
+    pico: PicoLite | None = None,
+    progress_label: str | None = None,
+) -> dict[str, tuple[ScreeningStatus, str]]:
+    """LLM-screen publications in batches; no DB writes."""
+    pubs = [p for p in publications if p.id]
+    if not pubs:
+        return {}
+    batch_size = settings.llm_screen_batch_size
+    decisions: dict[str, tuple[ScreeningStatus, str]] = {}
+    for start in range(0, len(pubs), batch_size):
+        batch = pubs[start : start + batch_size]
+        if progress_label:
+            print(
+                f"[{progress_label}] screen batch "
+                f"{start // batch_size + 1} "
+                f"({len(batch)} papers)…",
+                flush=True,
+            )
+        decisions.update(
+            predict_screening_batch(
+                question=question,
+                pubs=batch,
+                settings=settings,
+                budget=budget,
+                pico=pico,
             )
         )
-    return results
+    return decisions
 
 
 def screen_publications_llm(
@@ -212,28 +240,31 @@ def screen_publications_llm(
     if not pubs:
         return []
 
-    batch_size = settings.llm_screen_batch_size
     now = datetime.now(timezone.utc)
-    results: list[RunPublication] = []
     try:
-        for start in range(0, len(pubs), batch_size):
-            batch = pubs[start : start + batch_size]
-            print(
-                f"[run {run_id[:8]}] screen batch "
-                f"{start // batch_size + 1} "
-                f"({len(batch)} papers)…",
-                flush=True,
+        decisions = predict_screening(
+            question=question,
+            publications=pubs,
+            settings=settings,
+            budget=budget,
+            pico=pico,
+            progress_label=f"run {run_id[:8]}",
+        )
+        results: list[RunPublication] = []
+        for pub in pubs:
+            assert pub.id is not None
+            status, reason = decisions.get(
+                pub.id, (ScreeningStatus.NEEDS_REVIEW, "llm_screen_unparsed")
             )
-            results.extend(
-                _screen_batch(
-                    store=store,
-                    run_id=run_id,
-                    question=question,
-                    pubs=batch,
-                    settings=settings,
-                    budget=budget,
-                    pico=pico,
-                    now=now,
+            results.append(
+                store.save_run_publication(
+                    RunPublication(
+                        run_id=run_id,
+                        publication_id=pub.id,
+                        screening_status=status,
+                        screening_reason=reason,
+                        screened_at=now,
+                    )
                 )
             )
         return results

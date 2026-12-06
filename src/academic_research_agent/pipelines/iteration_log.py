@@ -338,3 +338,65 @@ def update_cycle_judge_mean(
     log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return int(parts[0])
 
+
+def update_cycle_retrieval_hit_rate(
+    *,
+    hit_rate: float,
+    retrieved: int,
+    gold_relevant: int,
+    overlap_n: int,
+    mode: str,
+    run_id: str | None = None,
+    cycle: int | None = None,
+    log_path: Path = DEFAULT_LOG_PATH,
+) -> int | None:
+    """Append retrieval/screening-mode note to the matching Auto-recorded cycle block."""
+    if not log_path.is_file():
+        raise FileNotFoundError(f"iteration log not found: {log_path}")
+    text = log_path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    idx = _find_cycle_line(lines, run_id=run_id, cycle=cycle)
+    cycle_n = cycle
+    if idx is not None:
+        parts = _parse_table_row(lines[idx])
+        if parts:
+            cycle_n = int(parts[0])
+    if cycle_n is None:
+        return None
+
+    note = (
+        f"- Eval mode: `{mode}` · gold↔run overlap={overlap_n} · "
+        f"retrieval hit-rate={hit_rate:.2f} "
+        f"({retrieved}/{gold_relevant} gold-relevant retrieved)"
+    )
+    marker = f"### Cycle {cycle_n} —"
+    block_start = None
+    for i, line in enumerate(lines):
+        if line.startswith(marker):
+            block_start = i
+            break
+    if block_start is None:
+        log_path.write_text(text.rstrip() + "\n\n" + note + "\n", encoding="utf-8")
+        return cycle_n
+
+    # Insert/replace after Coverage / before Draft if possible
+    insert_at = block_start + 1
+    replace_at = None
+    for j in range(block_start + 1, len(lines)):
+        if lines[j].startswith("### Cycle "):
+            break
+        if lines[j].startswith("- Eval mode:"):
+            replace_at = j
+            break
+        if lines[j].startswith("- Draft:"):
+            insert_at = j
+            break
+        insert_at = j + 1
+
+    if replace_at is not None:
+        lines[replace_at] = note
+    else:
+        lines.insert(insert_at, note)
+    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return cycle_n
+

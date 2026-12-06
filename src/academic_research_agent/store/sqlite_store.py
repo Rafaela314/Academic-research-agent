@@ -23,6 +23,7 @@ from academic_research_agent.models import (
     ThemeMap,
     VerificationEvent,
 )
+from academic_research_agent.models.enums import ScreeningStatus, SourceApi
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS research_runs (
@@ -317,6 +318,14 @@ class SQLiteStore:
         ).fetchone()
         if row is None:
             return None
+        return self._publication_from_row(row)
+
+    def _publication_from_row(self, row: sqlite3.Row) -> Publication:
+        source_api = row["source_api"]
+        try:
+            api = SourceApi(source_api)
+        except ValueError:
+            api = SourceApi.OPENALEX
         return Publication(
             id=row["id"],
             doi=row["doi"],
@@ -326,11 +335,68 @@ class SQLiteStore:
             publication_year=row["publication_year"],
             journal=row["journal"],
             source_url=row["source_url"],
-            source_api=row["source_api"],
+            source_api=api,
             source_ids=_loads(row["source_ids_json"], {}),
             metadata_verified=bool(row["metadata_verified"]),
             created_at=row["created_at"],
         )
+
+    def list_run_publications(self, run_id: str) -> list[RunPublication]:
+        rows = self._conn.execute(
+            """
+            SELECT * FROM run_publications
+            WHERE run_id = ?
+            ORDER BY screened_at
+            """,
+            (run_id,),
+        ).fetchall()
+        out: list[RunPublication] = []
+        for row in rows:
+            try:
+                status = ScreeningStatus(row["screening_status"])
+            except ValueError:
+                status = ScreeningStatus.NEEDS_REVIEW
+            out.append(
+                RunPublication(
+                    id=row["id"],
+                    run_id=row["run_id"],
+                    publication_id=row["publication_id"],
+                    screening_status=status,
+                    screening_reason=row["screening_reason"] or "",
+                    theme_tags=_loads(row["theme_tags_json"], []),
+                    reviewed_by_human=bool(row["reviewed_by_human"]),
+                    screened_at=row["screened_at"],
+                )
+            )
+        return out
+
+    def list_publications_for_run(self, run_id: str) -> list[Publication]:
+        rows = self._conn.execute(
+            """
+            SELECT p.* FROM publications p
+            JOIN run_publications rp ON rp.publication_id = p.id
+            WHERE rp.run_id = ?
+            ORDER BY p.title
+            """,
+            (run_id,),
+        ).fetchall()
+        return [self._publication_from_row(row) for row in rows]
+
+    def resolve_run_id(self, run_id_or_prefix: str) -> str | None:
+        """Resolve full run id from exact id or unique 8-char prefix."""
+        row = self._conn.execute(
+            "SELECT id FROM research_runs WHERE id = ?",
+            (run_id_or_prefix,),
+        ).fetchone()
+        if row:
+            return str(row["id"])
+        rows = self._conn.execute(
+            "SELECT id FROM research_runs WHERE id LIKE ?",
+            (f"{run_id_or_prefix}%",),
+        ).fetchall()
+        if len(rows) == 1:
+            return str(rows[0]["id"])
+        return None
 
     # --- search / screening / events ---
 
